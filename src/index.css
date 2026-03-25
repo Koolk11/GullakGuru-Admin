@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    @apply m-0 bg-surface-page font-sans text-ink-700 antialiased;
+    font-weight: 500;
+    text-rendering: optimizeLegibility;
+  }
+
+  * {
+    @apply border-slate-200;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply text-ink-900;
+  }
+
+  p,
+  span,
+  a,
+  li,
+  label,
+  input,
+  textarea,
+  select,
+  button {
+    font-weight: 500;
+  }
+}
+
+@layer components {
+  .panel-surface {
+    @apply rounded-xl border border-slate-200/90 bg-surface-card shadow-card;
+  }
+
+  .field-base {
+    @apply w-full rounded-lg border border-slate-300 bg-slate-50/80 px-4 text-sm font-medium text-ink-700 outline-none transition placeholder:font-medium placeholder:text-slate-400 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100/70;
+  }
+}

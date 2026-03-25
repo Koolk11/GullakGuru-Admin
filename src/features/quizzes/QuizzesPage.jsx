@@ -175,9 +175,17 @@ function QuizzesPage() {
                 title={quiz.title}
                 subtitle={quiz.description}
                 action={
-                  <Button size="sm" variant="danger" onClick={() => setQuizToDelete(quiz)}>
-                    Delete
-                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setQuizToDelete(quiz)}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
+                    title="Delete quiz"
+                    aria-label={`Delete ${quiz.title}`}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                      <path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-2 6h2v9H7V9zm4 0h2v9h-2V9zm4 0h2v9h-2V9z" />
+                    </svg>
+                  </button>
                 }
               >
                 <div className="space-y-3">

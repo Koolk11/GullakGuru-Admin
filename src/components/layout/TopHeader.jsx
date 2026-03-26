@@ -8,10 +8,12 @@ function TopHeader({ title, breadcrumb, onMenuClick, onLogout, onProfileClick })
           <button
             type="button"
             onClick={onMenuClick}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-brand-200 md:hidden"
             aria-label="Open sidebar"
           >
-            Nav
+            <svg viewBox="0 0 24 24" className="h-5 w-5 stroke-current" fill="none" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </button>
           <div className="min-w-0">
             <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-400">

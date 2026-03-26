@@ -6,7 +6,6 @@ const navItems = [
   {
     label: 'Dashboard',
     to: '/',
-    isEnabled: true,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M3 3h8v8H3zm10 0h8v5h-8zM3 13h5v8H3zm7 3h11v5H10z" />
@@ -16,7 +15,6 @@ const navItems = [
   {
     label: 'Students',
     to: '/students',
-    isEnabled: false,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-7 9a7 7 0 0 1 14 0zM19 9a3 3 0 1 0-2.12-.88A3 3 0 0 0 19 9zm-1.5 4.2A5.7 5.7 0 0 1 22 18.7V21h-3v-1.3a8.6 8.6 0 0 0-1.5-4.8z" />
@@ -26,7 +24,6 @@ const navItems = [
   {
     label: 'Topics',
     to: '/topics',
-    isEnabled: false,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M4 3h16v2H4zm0 4h16v14H4zm3 3v2h10v-2zm0 4v2h7v-2z" />
@@ -36,7 +33,6 @@ const navItems = [
   {
     label: 'Question Bank',
     to: '/question-bank',
-    isEnabled: false,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M5 3h14a2 2 0 0 1 2 2v14H3V5a2 2 0 0 1 2-2zm2 5v2h10V8zm0 4v2h7v-2z" />
@@ -46,7 +42,6 @@ const navItems = [
   {
     label: 'Quizzes',
     to: '/quizzes',
-    isEnabled: false,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M4 4h16v4H4zm0 6h16v10H4zm3 3v2h4v-2zm6 0v2h4v-2z" />
@@ -56,7 +51,6 @@ const navItems = [
   {
     label: 'Reports',
     to: '/reports',
-    isEnabled: false,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M5 3h14v18H5zm3 4v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2z" />
@@ -66,7 +60,6 @@ const navItems = [
   {
     label: 'Settings',
     to: '/settings',
-    isEnabled: true,
     icon: (
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
         <path d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58-1.92-3.32-2.39.96a7.05 7.05 0 0 0-1.63-.94l-.36-2.54h-3.84l-.36 2.54a7.05 7.05 0 0 0-1.63.94l-2.39-.96-1.92 3.32 2.03 1.58a7.43 7.43 0 0 0-.05.94 7.43 7.43 0 0 0 .05.94l-2.03 1.58 1.92 3.32 2.39-.96c.5.39 1.05.72 1.63.94l.36 2.54h3.84l.36-2.54c.58-.22 1.13-.55 1.63-.94l2.39.96 1.92-3.32zM12 15.2A3.2 3.2 0 1 1 15.2 12 3.2 3.2 0 0 1 12 15.2z" />
@@ -111,7 +104,6 @@ function Sidebar({ isOpen, onClose }) {
               to={item.to}
               label={item.label}
               icon={item.icon}
-              disabled={!item.isEnabled}
               onClick={onClose}
               end={item.to === '/'}
             />

@@ -1,32 +1,121 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Pagination, Select, Textarea } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Modal, PageHeader, Pagination } from '../../components/ui';
 import { quizzesData } from '../../data';
 
-const optionIds = ['A', 'B', 'C', 'D', 'E'];
 const PAGE_SIZE = 4;
+const csvSchemaColumns = [
+  'quiz_title',
+  'topic',
+  'difficulty_level',
+  'question',
+  'option_a',
+  'option_b',
+  'option_c',
+  'option_d',
+  'correct_answer',
+  'explanation'
+];
+const csvTemplateContent = [
+  csvSchemaColumns.join(','),
+  '"Fractions Quick Check","Fractions","Easy","What is 1/2 + 1/4?","1/4","2/3","3/4","1","C","1/2 + 1/4 = 3/4"',
+  '"Fractions Quick Check","Fractions","Easy","What fraction is shaded if 2 out of 5 parts are colored?","2/5","3/5","1/5","5/2","A","2 out of 5 parts means 2/5."'
+].join('\n');
 
-const createDefaultQuestion = () => ({
-  id: '',
-  title: '',
-  options: [
-    { id: 'A', text: '' },
-    { id: 'B', text: '' }
-  ],
-  correctOptionId: 'A'
-});
+const formatDate = () => new Date().toISOString().slice(0, 10);
 
-const initialQuizForm = {
-  title: '',
-  description: '',
-  questions: [createDefaultQuestion()]
+const parseCsv = (rawText) => {
+  const rows = [];
+  let currentCell = '';
+  let currentRow = [];
+  let inQuotes = false;
+
+  for (let index = 0; index < rawText.length; index += 1) {
+    const character = rawText[index];
+    const nextCharacter = rawText[index + 1];
+
+    if (character === '"') {
+      if (inQuotes && nextCharacter === '"') {
+        currentCell += '"';
+        index += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+
+    if (character === ',' && !inQuotes) {
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+      continue;
+    }
+
+    if ((character === '\n' || character === '\r') && !inQuotes) {
+      if (character === '\r' && nextCharacter === '\n') {
+        index += 1;
+      }
+
+      currentRow.push(currentCell.trim());
+      if (currentRow.some((value) => value.length > 0)) {
+        rows.push(currentRow);
+      }
+      currentRow = [];
+      currentCell = '';
+      continue;
+    }
+
+    currentCell += character;
+  }
+
+  currentRow.push(currentCell.trim());
+  if (currentRow.some((value) => value.length > 0)) {
+    rows.push(currentRow);
+  }
+
+  return rows;
+};
+
+const normalizeDifficulty = (value) => {
+  const mapping = {
+    easy: 'Easy',
+    medium: 'Medium',
+    hard: 'Hard'
+  };
+  return mapping[value.toLowerCase()] || '';
+};
+
+const sanitizeCorrectAnswer = (answer, options) => {
+  const upperAnswer = answer.toUpperCase();
+  if (['A', 'B', 'C', 'D'].includes(upperAnswer)) return upperAnswer;
+
+  const matchedOption = options.find((option) => option.text.toLowerCase() === answer.toLowerCase());
+  return matchedOption?.id || '';
+};
+
+const createIdAllocator = (existingItems, prefix) => {
+  const nextFromExisting = existingItems.reduce((maxValue, item) => {
+    const match = String(item.id).match(/\d+$/);
+    if (!match) return maxValue;
+    return Math.max(maxValue, Number(match[0]));
+  }, 0);
+
+  let cursor = nextFromExisting + 1;
+
+  return () => {
+    const id = `${prefix}${String(cursor).padStart(3, '0')}`;
+    cursor += 1;
+    return id;
+  };
 };
 
 function QuizzesPage() {
   const [quizzes, setQuizzes] = useState(quizzesData);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [quizToDelete, setQuizToDelete] = useState(null);
-  const [form, setForm] = useState(initialQuizForm);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedCsvName, setSelectedCsvName] = useState('');
+  const [importedQuizDrafts, setImportedQuizDrafts] = useState([]);
+  const [csvErrors, setCsvErrors] = useState([]);
+  const [csvSuccessMessage, setCsvSuccessMessage] = useState('');
 
   const totalPages = Math.max(1, Math.ceil(quizzes.length / PAGE_SIZE));
   const paginatedQuizzes = useMemo(() => {
@@ -38,109 +127,114 @@ function QuizzesPage() {
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
-  const addQuestionBlock = () => {
-    setForm((prev) => ({
-      ...prev,
-      questions: [...prev.questions, createDefaultQuestion()]
-    }));
+  const resetImportState = () => {
+    setSelectedCsvName('');
+    setImportedQuizDrafts([]);
+    setCsvErrors([]);
+    setCsvSuccessMessage('');
   };
 
-  const removeQuestionBlock = (questionIndex) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.filter((_, idx) => idx !== questionIndex)
-    }));
-  };
+  const parseCsvFile = async (event) => {
+    const file = event.target.files?.[0];
+    setCsvSuccessMessage('');
 
-  const updateQuestionTitle = (questionIndex, title) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.map((question, idx) =>
-        idx === questionIndex ? { ...question, title } : question
-      )
-    }));
-  };
+    if (!file) {
+      resetImportState();
+      return;
+    }
 
-  const addOption = (questionIndex) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.map((question, idx) => {
-        if (idx !== questionIndex) return question;
+    setSelectedCsvName(file.name);
+    const fileText = await file.text();
+    const parsedRows = parseCsv(fileText);
+    const nextErrors = [];
 
-        if (question.options.length >= optionIds.length) return question;
+    if (parsedRows.length < 2) {
+      setImportedQuizDrafts([]);
+      setCsvErrors(['CSV should include a header row plus at least one question row.']);
+      return;
+    }
 
-        const nextId = optionIds[question.options.length];
+    const header = parsedRows[0].map((column) => column.toLowerCase());
+    const isHeaderValid =
+      header.length === csvSchemaColumns.length &&
+      csvSchemaColumns.every((columnName, index) => columnName === header[index]);
 
-        return {
-          ...question,
-          options: [...question.options, { id: nextId, text: '' }]
-        };
-      })
-    }));
-  };
+    if (!isHeaderValid) {
+      setImportedQuizDrafts([]);
+      setCsvErrors([
+        `Header mismatch. Expected: ${csvSchemaColumns.join(', ')}`
+      ]);
+      return;
+    }
 
-  const removeOption = (questionIndex, optionId) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.map((question, idx) => {
-        if (idx !== questionIndex) return question;
+    const groupedByQuiz = new Map();
 
-        const nextOptions = question.options.filter((option) => option.id !== optionId);
-        const nextCorrectOptionId =
-          question.correctOptionId === optionId ? nextOptions[0]?.id || 'A' : question.correctOptionId;
+    parsedRows.slice(1).forEach((cells, rowIndex) => {
+      const lineNumber = rowIndex + 2;
+      if (cells.length !== csvSchemaColumns.length) {
+        nextErrors.push(`Row ${lineNumber}: expected ${csvSchemaColumns.length} columns but received ${cells.length}.`);
+        return;
+      }
 
-        return {
-          ...question,
-          options: nextOptions,
-          correctOptionId: nextCorrectOptionId
-        };
-      })
-    }));
-  };
+      const rowData = csvSchemaColumns.reduce((accumulator, key, cellIndex) => {
+        accumulator[key] = cells[cellIndex].trim();
+        return accumulator;
+      }, {});
 
-  const updateOption = (questionIndex, optionId, text) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.map((question, idx) =>
-        idx === questionIndex
-          ? {
-              ...question,
-              options: question.options.map((option) =>
-                option.id === optionId ? { ...option, text } : option
-              )
-            }
-          : question
-      )
-    }));
-  };
+      const missingColumns = csvSchemaColumns.filter((column) => !rowData[column]);
+      if (missingColumns.length) {
+        nextErrors.push(`Row ${lineNumber}: missing values for ${missingColumns.join(', ')}.`);
+        return;
+      }
 
-  const setCorrectOption = (questionIndex, optionId) => {
-    setForm((prev) => ({
-      ...prev,
-      questions: prev.questions.map((question, idx) =>
-        idx === questionIndex ? { ...question, correctOptionId: optionId } : question
-      )
-    }));
-  };
+      const normalizedDifficulty = normalizeDifficulty(rowData.difficulty_level);
+      if (!normalizedDifficulty) {
+        nextErrors.push(`Row ${lineNumber}: difficulty_level must be Easy, Medium, or Hard.`);
+        return;
+      }
 
-  const addQuiz = (event) => {
-    event.preventDefault();
+      const options = [
+        { id: 'A', text: rowData.option_a },
+        { id: 'B', text: rowData.option_b },
+        { id: 'C', text: rowData.option_c },
+        { id: 'D', text: rowData.option_d }
+      ];
+      const correctOptionId = sanitizeCorrectAnswer(rowData.correct_answer, options);
 
-    const newQuiz = {
-      id: `QUIZ-${String(quizzes.length + 1).padStart(3, '0')}`,
-      title: form.title,
-      description: form.description,
-      questions: form.questions.map((question, index) => ({
-        ...question,
-        id: `QQ-${String(index + 100).padStart(3, '0')}`
-      })),
-      createdAt: new Date().toISOString().slice(0, 10)
-    };
+      if (!correctOptionId) {
+        nextErrors.push(`Row ${lineNumber}: correct_answer must be A/B/C/D or exactly match one option text.`);
+        return;
+      }
 
-    setQuizzes((prev) => [newQuiz, ...prev]);
-    setCurrentPage(1);
-    setForm(initialQuizForm);
-    setIsModalOpen(false);
+      const nextQuestion = {
+        title: rowData.question,
+        topic: rowData.topic,
+        difficultyLevel: normalizedDifficulty,
+        explanation: rowData.explanation,
+        options,
+        correctOptionId
+      };
+
+      const quizTitle = rowData.quiz_title;
+      if (!groupedByQuiz.has(quizTitle)) {
+        groupedByQuiz.set(quizTitle, {
+          title: quizTitle,
+          description: `Bulk imported on ${formatDate()}.`,
+          questions: []
+        });
+      }
+
+      groupedByQuiz.get(quizTitle).questions.push(nextQuestion);
+    });
+
+    if (nextErrors.length) {
+      setImportedQuizDrafts([]);
+      setCsvErrors(nextErrors);
+      return;
+    }
+
+    setImportedQuizDrafts(Array.from(groupedByQuiz.values()));
+    setCsvErrors([]);
   };
 
   const confirmDelete = () => {
@@ -150,21 +244,65 @@ function QuizzesPage() {
     setQuizToDelete(null);
   };
 
+  const downloadTemplate = () => {
+    const blob = new Blob([csvTemplateContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'quiz-upload-template.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const importCsvToQuizzes = () => {
+    if (!importedQuizDrafts.length) return;
+
+    const allExistingQuestions = quizzes.flatMap((quiz) => quiz.questions || []);
+    const nextQuizId = createIdAllocator(quizzes, 'QUIZ-');
+    const nextQuestionId = createIdAllocator(allExistingQuestions, 'QQ-');
+
+    const readyToInsert = importedQuizDrafts.map((draftQuiz) => ({
+      id: nextQuizId(),
+      title: draftQuiz.title,
+      description: draftQuiz.description,
+      createdAt: formatDate(),
+      questions: draftQuiz.questions.map((draftQuestion) => ({
+        ...draftQuestion,
+        id: nextQuestionId()
+      }))
+    }));
+
+    setQuizzes((prev) => [...readyToInsert, ...prev]);
+    setCurrentPage(1);
+    setCsvSuccessMessage(`Imported ${readyToInsert.length} quiz(es) from ${selectedCsvName}.`);
+    setImportedQuizDrafts([]);
+    setSelectedCsvName('');
+    setCsvErrors([]);
+  };
+
   return (
     <div>
       <PageHeader
         title="Quizzes Management"
-        subtitle="Create quizzes with dynamic question blocks, answer options, and correct-answer mapping."
-        actionLabel="Add Quiz"
-        onAction={() => setIsModalOpen(true)}
+        subtitle="Bulk upload quizzes with a fixed CSV schema for faster and scalable question management."
+        actionLabel="Bulk Upload CSV"
+        onAction={() => {
+          resetImportState();
+          setIsBulkModalOpen(true);
+        }}
       />
 
       {!quizzes.length ? (
         <EmptyState
           title="No quizzes available"
-          description="Create your first quiz to test topic-level learning outcomes."
-          actionLabel="Add Quiz"
-          onAction={() => setIsModalOpen(true)}
+          description="Upload your first quiz CSV to quickly add topic-wise question sets."
+          actionLabel="Bulk Upload CSV"
+          onAction={() => {
+            resetImportState();
+            setIsBulkModalOpen(true);
+          }}
         />
       ) : (
         <>
@@ -195,6 +333,10 @@ function QuizzesPage() {
                         Question {questionIndex + 1}
                       </p>
                       <p className="mt-1 text-sm font-medium text-ink-900">{question.title}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {question.topic && <Badge tone="neutral">{question.topic}</Badge>}
+                        {question.difficultyLevel && <Badge tone="warning">{question.difficultyLevel}</Badge>}
+                      </div>
 
                       <div className="mt-2 grid gap-2">
                         {question.options.map((option) => (
@@ -204,6 +346,11 @@ function QuizzesPage() {
                           </div>
                         ))}
                       </div>
+                      {question.explanation && (
+                        <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-ink-600">
+                          Explanation: {question.explanation}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -220,120 +367,80 @@ function QuizzesPage() {
       )}
 
       <Modal
-        open={isModalOpen}
-        title="Create New Quiz"
-        onClose={() => setIsModalOpen(false)}
-        className="max-w-4xl"
+        open={isBulkModalOpen}
+        title="Bulk Upload Quizzes (CSV)"
+        onClose={() => {
+          setIsBulkModalOpen(false);
+          resetImportState();
+        }}
+        className="max-w-3xl"
       >
-        <form className="flex max-h-[75vh] flex-col" onSubmit={addQuiz}>
-          <div className="space-y-4 overflow-y-auto pr-1">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Title of Quiz</label>
-              <Input
-                value={form.title}
-                onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                placeholder="Enter quiz title"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Description</label>
-              <Textarea
-                rows={3}
-                value={form.description}
-                onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-                placeholder="Describe the purpose of this quiz"
-                required
-              />
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-ink-900">Questions and Options</p>
-                <Button type="button" variant="secondary" size="sm" onClick={addQuestionBlock}>
-                  Add Question
-                </Button>
-              </div>
-
-              {form.questions.map((question, questionIndex) => (
-                <div key={`block-${questionIndex}`} className="rounded-xl border border-slate-200 p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Question {questionIndex + 1}</p>
-                    {form.questions.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeQuestionBlock(questionIndex)}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </div>
-
-                  <Input
-                    placeholder="Question title"
-                    value={question.title}
-                    onChange={(event) => updateQuestionTitle(questionIndex, event.target.value)}
-                    className="mb-3"
-                    required
-                  />
-
-                  <div className="space-y-2">
-                    {question.options.map((option) => (
-                      <div key={option.id} className="grid gap-2 rounded-lg border border-slate-200 bg-surface-muted p-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">
-                        <Input
-                          placeholder={`Option ${option.id}`}
-                          value={option.text}
-                          onChange={(event) => updateOption(questionIndex, option.id, event.target.value)}
-                          required
-                        />
-
-                        <Select
-                          value={question.correctOptionId === option.id ? option.id : ''}
-                          onChange={() => setCorrectOption(questionIndex, option.id)}
-                          className="sm:w-36"
-                        >
-                          <option value="">Mark as...</option>
-                          <option value={option.id}>Correct Answer</option>
-                        </Select>
-
-                        {question.options.length > 2 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeOption(questionIndex, option.id)}
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-3"
-                    onClick={() => addOption(questionIndex)}
-                  >
-                    Add Option
-                  </Button>
-                </div>
-              ))}
-            </div>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-surface-muted p-4">
+            <p className="text-sm font-semibold text-ink-900">Required CSV columns (fixed order)</p>
+            <p className="mt-1 text-xs text-ink-600">{csvSchemaColumns.join(', ')}</p>
+            <p className="mt-2 text-xs text-ink-500">
+              `correct_answer` accepts A/B/C/D or exact option text. `difficulty_level` must be Easy, Medium, or Hard.
+            </p>
+            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={downloadTemplate}>
+              Download CSV Template
+            </Button>
           </div>
 
-          <div className="mt-4 flex justify-end gap-2 border-t border-slate-200 pt-3">
-            <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-ink-700">Upload CSV file</label>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={parseCsvFile}
+              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-ink-700 file:mr-3 file:rounded-md file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-800 hover:file:bg-brand-200"
+            />
+            {selectedCsvName && <p className="mt-2 text-xs text-ink-500">Selected: {selectedCsvName}</p>}
+          </div>
+
+          {csvErrors.length > 0 && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+              <p className="text-sm font-semibold text-red-700">CSV validation errors</p>
+              <ul className="mt-2 space-y-1 text-xs text-red-700">
+                {csvErrors.slice(0, 10).map((error) => (
+                  <li key={error}>- {error}</li>
+                ))}
+              </ul>
+              {csvErrors.length > 10 && (
+                <p className="mt-2 text-xs text-red-600">Showing first 10 errors out of {csvErrors.length}.</p>
+              )}
+            </div>
+          )}
+
+          {importedQuizDrafts.length > 0 && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+              Ready to import {importedQuizDrafts.length} quiz(es) and{' '}
+              {importedQuizDrafts.reduce((count, quiz) => count + quiz.questions.length, 0)} question(s).
+            </div>
+          )}
+
+          {csvSuccessMessage && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+              {csvSuccessMessage}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setIsBulkModalOpen(false);
+                resetImportState();
+              }}
+            >
               Cancel
             </Button>
-            <Button type="submit">Save Quiz</Button>
+            <Button type="button" onClick={importCsvToQuizzes} disabled={!importedQuizDrafts.length}>
+              Import Quizzes
+            </Button>
           </div>
-        </form>
+        </div>
       </Modal>
 
       <Modal

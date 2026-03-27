@@ -11,6 +11,8 @@ const routeTitleMap = {
   '/topics': 'Topics Management',
   '/question-bank': 'Question Bank Management',
   '/quizzes': 'Quizzes Management',
+  '/blog-posts': 'Blog Posts',
+  '/team-page': 'Team Page Management',
   '/reports': 'Reports Management',
   '/settings': 'Settings'
 };

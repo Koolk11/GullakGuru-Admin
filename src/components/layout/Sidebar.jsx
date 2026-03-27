@@ -49,6 +49,24 @@ const navItems = [
     )
   },
   {
+    label: 'Blog Posts',
+    to: '/blog-posts',
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+        <path d="M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2zm2 4v2h10V8zm0 4v2h10v-2zm0 4v2h6v-2z" />
+      </svg>
+    )
+  },
+  {
+    label: 'Team Page',
+    to: '/team-page',
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+        <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-7 9a7 7 0 0 1 14 0zM19 10a3 3 0 1 0-2.12-.88A3 3 0 0 0 19 10z" />
+      </svg>
+    )
+  },
+  {
     label: 'Reports',
     to: '/reports',
     icon: (

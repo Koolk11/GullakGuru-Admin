@@ -6,7 +6,8 @@ const PAGE_SIZE = 4;
 const csvSchemaColumns = [
   'quiz_title',
   'topic',
-  'difficulty_level',
+  'difficulty',
+  'level',
   'question',
   'option_a',
   'option_b',
@@ -17,8 +18,8 @@ const csvSchemaColumns = [
 ];
 const csvTemplateContent = [
   csvSchemaColumns.join(','),
-  '"Fractions Quick Check","Fractions","Easy","What is 1/2 + 1/4?","1/4","2/3","3/4","1","C","1/2 + 1/4 = 3/4"',
-  '"Fractions Quick Check","Fractions","Easy","What fraction is shaded if 2 out of 5 parts are colored?","2/5","3/5","1/5","5/2","A","2 out of 5 parts means 2/5."'
+  '"Fractions Quick Check","Fractions","Easy","Middle School","What is 1/2 + 1/4?","1/4","2/3","3/4","1","C","1/2 + 1/4 = 3/4"',
+  '"Fractions Quick Check","Fractions","Easy","Middle School","What fraction is shaded if 2 out of 5 parts are colored?","2/5","3/5","1/5","5/2","A","2 out of 5 parts means 2/5."'
 ].join('\n');
 
 const formatDate = () => new Date().toISOString().slice(0, 10);
@@ -81,6 +82,16 @@ const normalizeDifficulty = (value) => {
     hard: 'Hard'
   };
   return mapping[value.toLowerCase()] || '';
+};
+
+const normalizeLevel = (value) => {
+  const normalized = value.toLowerCase().replace(/\s+/g, ' ').trim();
+  const mapping = {
+    elementary: 'Elementary',
+    'middle school': 'Middle School',
+    'high school': 'High School'
+  };
+  return mapping[normalized] || '';
 };
 
 const sanitizeCorrectAnswer = (answer, options) => {
@@ -187,9 +198,15 @@ function QuizzesPage() {
         return;
       }
 
-      const normalizedDifficulty = normalizeDifficulty(rowData.difficulty_level);
+      const normalizedDifficulty = normalizeDifficulty(rowData.difficulty);
       if (!normalizedDifficulty) {
-        nextErrors.push(`Row ${lineNumber}: difficulty_level must be Easy, Medium, or Hard.`);
+        nextErrors.push(`Row ${lineNumber}: difficulty must be Easy, Medium, or Hard.`);
+        return;
+      }
+
+      const normalizedLevel = normalizeLevel(rowData.level);
+      if (!normalizedLevel) {
+        nextErrors.push(`Row ${lineNumber}: level must be Elementary, Middle School, or High School.`);
         return;
       }
 
@@ -210,6 +227,7 @@ function QuizzesPage() {
         title: rowData.question,
         topic: rowData.topic,
         difficultyLevel: normalizedDifficulty,
+        level: normalizedLevel,
         explanation: rowData.explanation,
         options,
         correctOptionId
@@ -336,6 +354,7 @@ function QuizzesPage() {
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {question.topic && <Badge tone="neutral">{question.topic}</Badge>}
                         {question.difficultyLevel && <Badge tone="warning">{question.difficultyLevel}</Badge>}
+                        {question.level && <Badge tone="brand">{question.level}</Badge>}
                       </div>
 
                       <div className="mt-2 grid gap-2">
@@ -380,7 +399,8 @@ function QuizzesPage() {
             <p className="text-sm font-semibold text-ink-900">Required CSV columns (fixed order)</p>
             <p className="mt-1 text-xs text-ink-600">{csvSchemaColumns.join(', ')}</p>
             <p className="mt-2 text-xs text-ink-500">
-              `correct_answer` accepts A/B/C/D or exact option text. `difficulty_level` must be Easy, Medium, or Hard.
+              `correct_answer` accepts A/B/C/D or exact option text. `difficulty` must be Easy/Medium/Hard, and `level`
+              must be Elementary/Middle School/High School.
             </p>
             <Button type="button" variant="outline" size="sm" className="mt-3" onClick={downloadTemplate}>
               Download CSV Template

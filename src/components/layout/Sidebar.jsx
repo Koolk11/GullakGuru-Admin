@@ -30,15 +30,16 @@ const navItems = [
       </svg>
     )
   },
-  {
-    label: 'Question Bank',
-    to: '/question-bank',
-    icon: (
-      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-        <path d="M5 3h14a2 2 0 0 1 2 2v14H3V5a2 2 0 0 1 2-2zm2 5v2h10V8zm0 4v2h7v-2z" />
-      </svg>
-    )
-  },
+  // Question Bank is intentionally hidden for now based on current product scope.
+  // {
+  //   label: 'Question Bank',
+  //   to: '/question-bank',
+  //   icon: (
+  //     <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+  //       <path d="M5 3h14a2 2 0 0 1 2 2v14H3V5a2 2 0 0 1 2-2zm2 5v2h10V8zm0 4v2h7v-2z" />
+  //     </svg>
+  //   )
+  // },
   {
     label: 'Quizzes',
     to: '/quizzes',

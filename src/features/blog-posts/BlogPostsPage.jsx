@@ -4,12 +4,10 @@ import { blogPostsData } from '../../data';
 
 const initialPostForm = {
   title: '',
-  slug: '',
-  excerpt: '',
-  coverImageUrl: '',
-  contentFormat: 'html',
-  content: '',
   author: 'Admin Team',
+  googleDocUrl: '',
+  summary: '',
+  tags: '',
   status: 'draft'
 };
 
@@ -30,8 +28,28 @@ const createIdAllocator = (existingItems, prefix) => {
   };
 };
 
+const normalizePost = (post) => ({
+  id: post.id,
+  title: post.title || '',
+  author: post.author || 'Admin Team',
+  googleDocUrl: post.googleDocUrl || (post.contentFormat === 'document' ? post.content : '') || '',
+  summary: post.summary || post.excerpt || '',
+  tags: post.tags || post.categoryTags || 'General',
+  status: post.status || 'draft',
+  createdAt: post.createdAt || formatDate(),
+  updatedAt: post.updatedAt || formatDate(),
+  publishedAt: post.publishedAt || ''
+});
+
+const parseTags = (tagString) =>
+  tagString
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+    .slice(0, 4);
+
 function BlogPostsPage() {
-  const [posts, setPosts] = useState(blogPostsData);
+  const [posts, setPosts] = useState(() => blogPostsData.map(normalizePost));
   const [searchValue, setSearchValue] = useState('');
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [postToDelete, setPostToDelete] = useState(null);
@@ -41,12 +59,11 @@ function BlogPostsPage() {
   const filteredPosts = useMemo(() => {
     const query = searchValue.trim().toLowerCase();
     if (!query) return posts;
-    return posts.filter(
-      (post) =>
-        post.title.toLowerCase().includes(query) ||
-        post.slug.toLowerCase().includes(query) ||
-        post.author.toLowerCase().includes(query)
-    );
+
+    return posts.filter((post) => {
+      const searchable = `${post.title} ${post.author} ${post.tags}`.toLowerCase();
+      return searchable.includes(query);
+    });
   }, [posts, searchValue]);
 
   const postStats = useMemo(
@@ -74,12 +91,10 @@ function BlogPostsPage() {
     setEditingPost(post);
     setForm({
       title: post.title,
-      slug: post.slug,
-      excerpt: post.excerpt,
-      coverImageUrl: post.coverImageUrl,
-      contentFormat: post.contentFormat,
-      content: post.content,
       author: post.author,
+      googleDocUrl: post.googleDocUrl,
+      summary: post.summary,
+      tags: post.tags,
       status: post.status
     });
     setIsEditorOpen(true);
@@ -87,7 +102,6 @@ function BlogPostsPage() {
 
   const savePost = (event) => {
     event.preventDefault();
-
     const today = formatDate();
 
     if (editingPost) {
@@ -114,15 +128,18 @@ function BlogPostsPage() {
       updatedAt: today,
       publishedAt: form.status === 'published' ? today : ''
     };
+
     setPosts((prev) => [newPost, ...prev]);
     closeEditor();
   };
 
   const togglePublish = (postId) => {
     const today = formatDate();
+
     setPosts((prev) =>
       prev.map((post) => {
         if (post.id !== postId) return post;
+
         const nextStatus = post.status === 'published' ? 'draft' : 'published';
         return {
           ...post,
@@ -144,36 +161,36 @@ function BlogPostsPage() {
     <div>
       <PageHeader
         title="Blog Posts"
-        subtitle="Create and publish student-facing blog articles with HTML content or document-link uploads."
+        subtitle="Build student blog entries with a simple Google Docs workflow for faster publishing."
         actionLabel="Create Post"
         onAction={openCreatePostModal}
       />
 
-      <div className="mb-5 grid gap-4 md:grid-cols-3">
+      <div className="mb-6 grid gap-4 md:grid-cols-3">
         <Card className="bg-gradient-to-br from-brand-50 to-white">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Total Posts</p>
-          <p className="mt-2 text-3xl font-extrabold text-ink-900">{postStats.total}</p>
+          <p className="mt-2 text-3xl font-extrabold text-brand-700">{postStats.total}</p>
         </Card>
-        <Card className="bg-gradient-to-br from-emerald-50 to-white">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Published</p>
-          <p className="mt-2 text-3xl font-extrabold text-emerald-700">{postStats.published}</p>
+        <Card className="border-0 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-soft">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-100">Published</p>
+          <p className="mt-2 text-3xl font-extrabold">{postStats.published}</p>
         </Card>
-        <Card className="bg-gradient-to-br from-amber-50 to-white">
+        <Card className="bg-gradient-to-br from-brand-50 to-white">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Drafts</p>
-          <p className="mt-2 text-3xl font-extrabold text-amber-700">{postStats.drafts}</p>
+          <p className="mt-2 text-3xl font-extrabold text-brand-700">{postStats.drafts}</p>
         </Card>
       </div>
 
-      <Card className="mb-5">
+      <Card className="mb-6 border-slate-200 bg-white/90 shadow-card">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-ink-900">Content Library</p>
-            <p className="text-xs text-ink-500">Manage all static blog entries from this panel</p>
+            <p className="text-sm font-semibold text-ink-900">Google Docs Publishing Desk</p>
+            <p className="text-xs text-ink-500">Manage blog title, author, docs link, summary, tags, and status in one flow</p>
           </div>
           <Input
             value={searchValue}
             onChange={(event) => setSearchValue(event.target.value)}
-            placeholder="Search by title, slug, or author"
+            placeholder="Search by title, author, or tags"
             className="sm:w-80"
           />
         </div>
@@ -191,13 +208,13 @@ function BlogPostsPage() {
           {filteredPosts.map((post) => (
             <Card
               key={post.id}
-              className="overflow-hidden p-0"
+              className="border-0 bg-gradient-to-br from-white via-cyan-50/40 to-blue-50/60 shadow-soft ring-1 ring-cyan-100"
               action={
-                <div className="inline-flex items-center gap-2 p-4">
+                <div className="inline-flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => openEditPostModal(post)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 hover:text-ink-900"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-ink-900"
                     title="Edit post"
                     aria-label={`Edit ${post.title}`}
                   >
@@ -219,39 +236,46 @@ function BlogPostsPage() {
                 </div>
               }
             >
-              <div className="relative h-36 w-full overflow-hidden">
-                <img src={post.coverImageUrl} alt={post.title} className="h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/20 to-transparent" />
-                <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-extrabold leading-snug text-ink-900">{post.title}</h3>
                   <Badge tone={post.status === 'published' ? 'success' : 'warning'}>{post.status}</Badge>
-                  <Badge tone="brand" className="uppercase">
-                    {post.contentFormat}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{post.slug}</p>
-                <h3 className="mt-1 text-lg font-bold text-ink-900">{post.title}</h3>
-                <p className="mt-2 text-sm text-ink-600">{post.excerpt}</p>
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink-500">
-                  <span>By {post.author}</span>
-                  <span>-</span>
-                  <span>Updated {post.updatedAt}</span>
-                  {post.publishedAt && (
-                    <>
-                      <span>-</span>
-                      <span>Published {post.publishedAt}</span>
-                    </>
-                  )}
                 </div>
 
-                <div className="mt-4 flex items-center gap-2">
+                <p className="text-sm text-ink-700">{post.summary}</p>
+
+                <div className="flex flex-wrap gap-2">
+                  {parseTags(post.tags).map((tag) => (
+                    <span
+                      key={`${post.id}-${tag}`}
+                      className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-200"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-white/90 p-3 text-xs text-ink-600 ring-1 ring-slate-200">
+                  <p>
+                    <span className="font-semibold text-ink-800">Author:</span> {post.author}
+                  </p>
+                  <p className="mt-1 break-all">
+                    <span className="font-semibold text-ink-800">Google Doc:</span> {post.googleDocUrl}
+                  </p>
+                  <p className="mt-1">
+                    <span className="font-semibold text-ink-800">Updated:</span> {post.updatedAt}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Button type="button" size="sm" onClick={() => togglePublish(post.id)}>
                     {post.status === 'published' ? 'Move to Draft' : 'Publish Post'}
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={() => openEditPostModal(post)}>
-                    Open Editor
+                    Edit Post
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => window.open(post.googleDocUrl, '_blank')}>
+                    Open Doc
                   </Button>
                 </div>
               </div>
@@ -269,39 +293,61 @@ function BlogPostsPage() {
         <form className="space-y-4" onSubmit={savePost}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Post title</label>
+              <label className="mb-1 block text-sm font-medium text-ink-700">Blog title</label>
               <Input
                 value={form.title}
                 onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                placeholder="Enter post headline"
+                placeholder="Enter blog title"
                 required
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Slug</label>
+              <label className="mb-1 block text-sm font-medium text-ink-700">Author name</label>
               <Input
-                value={form.slug}
-                onChange={(event) => setForm((prev) => ({ ...prev, slug: event.target.value }))}
-                placeholder="example-post-slug"
+                value={form.author}
+                onChange={(event) => setForm((prev) => ({ ...prev, author: event.target.value }))}
+                placeholder="Enter author name"
                 required
               />
             </div>
           </div>
 
+          <div>
+            <label className="mb-1 block text-sm font-medium text-ink-700">Google Docs link</label>
+            <Input
+              type="url"
+              value={form.googleDocUrl}
+              onChange={(event) => setForm((prev) => ({ ...prev, googleDocUrl: event.target.value }))}
+              placeholder="https://docs.google.com/document/..."
+              required
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-ink-700">Short summary</label>
+            <Textarea
+              rows={4}
+              value={form.summary}
+              onChange={(event) => setForm((prev) => ({ ...prev, summary: event.target.value }))}
+              placeholder="Write a short summary for students"
+              required
+            />
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Author</label>
+              <label className="mb-1 block text-sm font-medium text-ink-700">Category/tags</label>
               <Input
-                value={form.author}
-                onChange={(event) => setForm((prev) => ({ ...prev, author: event.target.value }))}
-                placeholder="Content author"
+                value={form.tags}
+                onChange={(event) => setForm((prev) => ({ ...prev, tags: event.target.value }))}
+                placeholder="Math, Exam Tips, Grade 8"
                 required
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Status</label>
+              <label className="mb-1 block text-sm font-medium text-ink-700">Publish status</label>
               <Select
                 value={form.status}
                 onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
@@ -310,62 +356,6 @@ function BlogPostsPage() {
                 <option value="published">Published</option>
               </Select>
             </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">Excerpt</label>
-            <Textarea
-              rows={3}
-              value={form.excerpt}
-              onChange={(event) => setForm((prev) => ({ ...prev, excerpt: event.target.value }))}
-              placeholder="Short summary for students"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">Cover image URL</label>
-            <Input
-              value={form.coverImageUrl}
-              onChange={(event) => setForm((prev) => ({ ...prev, coverImageUrl: event.target.value }))}
-              placeholder="https://..."
-              required
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Upload format</label>
-              <Select
-                value={form.contentFormat}
-                onChange={(event) => setForm((prev) => ({ ...prev, contentFormat: event.target.value }))}
-              >
-                <option value="html">HTML Content</option>
-                <option value="document">Document URL</option>
-              </Select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-ink-700">Document upload placeholder</label>
-              <Input type="file" accept=".pdf,.doc,.docx,.html,text/html" className="h-auto p-2" />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">
-              {form.contentFormat === 'html' ? 'HTML body' : 'Document URL'}
-            </label>
-            <Textarea
-              rows={8}
-              value={form.content}
-              onChange={(event) => setForm((prev) => ({ ...prev, content: event.target.value }))}
-              placeholder={
-                form.contentFormat === 'html'
-                  ? '<h2>Post heading</h2><p>Content body...</p>'
-                  : 'https://cdn.your-domain.com/student-post.pdf'
-              }
-              required
-            />
           </div>
 
           <div className="flex justify-end gap-2">

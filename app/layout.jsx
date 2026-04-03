@@ -1,4 +1,5 @@
 import '../src/index.css';
+import ToastProvider from '../src/components/providers/ToastProvider';
 
 export const metadata = {
   title: 'Gullak Guru Admin',
@@ -13,7 +14,10 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <ToastProvider />
+      </body>
     </html>
   );
 }

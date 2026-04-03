@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id            String             @id @default(cuid())
+  email         String             @unique
+  passwordHash  String
+  fullName      String?
+  profileImageUrl String?
+  isActive      Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  passwordOtps  PasswordResetOtp[]
+  sessions      Session[]
+}
+
+enum StudentAccountStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum StudentLifecycleStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model PasswordResetOtp {
+  id           String     @id @default(cuid())
+  email        String
+  otpHash      String
+  expiresAt    DateTime
+  usedAt       DateTime?
+  attemptCount Int        @default(0)
+  blockedUntil DateTime?
+  createdAt    DateTime   @default(now())
+  adminUserId  String?
+  adminUser    AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt(sort: Desc)])
+  @@index([expiresAt])
+}
+
+model Session {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+}
+
+model StudentUser {
+  id                String               @id @default(cuid())
+  profileImageUrl   String?
+  firstName         String
+  lastName          String
+  grade             String
+  email             String               @unique
+  phone             String               @unique
+  address           String
+  gender            String
+  city              String
+  state             String
+  passwordHash      String
+  accountStatus     StudentAccountStatus @default(PENDING_REVIEW)
+  lifecycleStatus   StudentLifecycleStatus @default(ACTIVE)
+  reviewedAt        DateTime?
+  reviewedByAdminId String?
+  reviewNote        String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  sessions          StudentSession[]
+
+  @@index([accountStatus, createdAt(sort: Desc)])
+}
+
+model StudentSession {
+  id            String      @id @default(cuid())
+  tokenHash     String      @unique
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  createdAt     DateTime    @default(now())
+  studentUserId String
+  studentUser   StudentUser @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+
+  @@index([studentUserId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+}

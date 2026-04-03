@@ -3,3 +3,6 @@ dist
 .DS_Store
 .vite
 .next
+.env
+.env.local
+.env.*.local

@@ -1,8 +1,13 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
 import { useRouter, useSearchParams } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { BrandIcon, Button, Card, Input } from '../../components/ui';
 import { useAuthState } from './useAuthState';
+import { verifyOtpSchema } from '../../schemas/authSchemas';
+import { forgotPassword, verifyOtp } from '../../services/authApi';
 
 function OtpVerificationPage() {
   const router = useRouter();
@@ -10,10 +15,20 @@ function OtpVerificationPage() {
   const email = searchParams.get('email') || '';
   const { isAuthenticated, isReady } = useAuthState();
 
-  const [otp, setOtp] = useState('');
-  const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(30);
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors, isSubmitting, isValid }
+  } = useForm({
+    mode: 'onChange',
+    resolver: yupResolver(verifyOtpSchema),
+    defaultValues: {
+      otp: ''
+    }
+  });
 
   useEffect(() => {
     if (!secondsLeft) return undefined;
@@ -42,31 +57,45 @@ function OtpVerificationPage() {
     return null;
   }
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const onSubmit = async (values) => {
+    try {
+      const response = await verifyOtp({
+        email,
+        otp: values.otp
+      });
 
-    if (!otp.trim()) {
-      setError('OTP is required');
-      return;
+      if (response.ok) {
+        toast.success(response.message || 'OTP verified successfully.');
+        router.push(`/reset-password?email=${encodeURIComponent(email)}&verified=1&otp=${encodeURIComponent(values.otp)}`);
+        return;
+      }
+
+      toast.error(response.message || 'Unable to verify OTP. Please try again.');
+    } catch (error) {
+      toast.error(error.message || 'Unable to verify OTP. Please try again.');
     }
-
-    if (!/^\d{6}$/.test(otp.trim())) {
-      setError('Please enter a valid 6-digit OTP');
-      return;
-    }
-
-    setError('');
-    setIsSubmitting(true);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-      router.push(`/reset-password?email=${encodeURIComponent(email)}&verified=1`);
-    }, 500);
   };
 
-  const handleResend = () => {
-    setSecondsLeft(30);
-    setError('');
+  const handleResend = async () => {
+    if (secondsLeft > 0 || isResending) return;
+
+    try {
+      setIsResending(true);
+      const response = await forgotPassword({ email });
+
+      if (response.ok) {
+        toast.success(response.message || 'OTP sent successfully.');
+        setSecondsLeft(30);
+        setValue('otp', '', { shouldValidate: true });
+        return;
+      }
+
+      toast.error(response.message || 'Unable to resend OTP. Please try again.');
+    } catch (error) {
+      toast.error(error.message || 'Unable to resend OTP. Please try again.');
+    } finally {
+      setIsResending(false);
+    }
   };
 
   return (
@@ -79,7 +108,7 @@ function OtpVerificationPage() {
           <p className="mt-1 text-sm text-ink-500">Enter the 6-digit OTP sent to {email}</p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div>
             <label htmlFor="otp" className="mb-1 block text-sm font-medium text-ink-700">
               OTP
@@ -89,11 +118,14 @@ function OtpVerificationPage() {
               inputMode="numeric"
               maxLength={6}
               placeholder="Enter 6-digit OTP"
-              value={otp}
-              onChange={(event) => setOtp(event.target.value.replace(/\D/g, ''))}
+              {...register('otp')}
+              onChange={(event) => {
+                const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
+                setValue('otp', digits, { shouldValidate: true, shouldDirty: true });
+              }}
               className="text-center text-lg tracking-[0.3em]"
             />
-            {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
+            {errors.otp && <p className="mt-1 text-xs font-medium text-red-600">{errors.otp.message}</p>}
           </div>
 
           <div className="flex items-center justify-between text-sm">
@@ -103,15 +135,25 @@ function OtpVerificationPage() {
             <button
               type="button"
               onClick={handleResend}
-              disabled={secondsLeft > 0}
+              disabled={secondsLeft > 0 || isResending}
               className="font-semibold text-brand-700 disabled:cursor-not-allowed disabled:text-slate-400"
             >
-              Resend OTP
+              {isResending ? 'Resending...' : 'Resend OTP'}
             </button>
           </div>
 
-          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Verifying...' : 'Verify OTP'}
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || !isValid}>
+            {isSubmitting ? (
+              <span className="inline-flex items-center gap-2">
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle className="opacity-30" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" />
+                  <path className="opacity-90" fill="currentColor" d="M12 2a10 10 0 0 1 10 10h-3a7 7 0 0 0-7-7V2z" />
+                </svg>
+                Verifying...
+              </span>
+            ) : (
+              'Verify OTP'
+            )}
           </Button>
         </form>
 

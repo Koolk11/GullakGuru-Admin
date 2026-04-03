@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminLayout from '../../src/layouts/AdminLayout';
 import { useAuthState } from '../../src/features/auth/useAuthState';
+import { logoutAdmin } from '../../src/services/authApi';
 
 export default function ProtectedAdminLayout({ children }) {
   const router = useRouter();
@@ -19,9 +20,15 @@ export default function ProtectedAdminLayout({ children }) {
     return null;
   }
 
-  const handleLogout = () => {
-    logout();
-    router.replace('/login');
+  const handleLogout = async () => {
+    try {
+      await logoutAdmin();
+    } catch (_error) {
+      // Clear local auth state even if API fails, to avoid locking user in UI.
+    } finally {
+      logout();
+      router.replace('/login?logout=1');
+    }
   };
 
   return <AdminLayout onLogout={handleLogout}>{children}</AdminLayout>;

@@ -1,0 +1,258 @@
+import { prisma } from '../../../lib/prisma';
+import { generateSessionToken, hashPassword, hashText, normalizeEmail, verifyPassword } from '../../shared/security';
+
+const STUDENT_SESSION_TTL_DAYS = 7;
+
+const mapStudent = (student) => ({
+  id: student.id,
+  profileImageUrl: student.profileImageUrl || '',
+  firstName: student.firstName,
+  lastName: student.lastName,
+  grade: student.grade,
+  email: student.email,
+  phone: student.phone,
+  address: student.address,
+  gender: student.gender,
+  city: student.city,
+  state: student.state,
+  accountStatus: student.accountStatus,
+  lifecycleStatus: student.lifecycleStatus || 'ACTIVE',
+  reviewedAt: student.reviewedAt ? student.reviewedAt.toISOString() : null,
+  reviewNote: student.reviewNote || ''
+});
+
+export const signupStudent = async (payload = {}) => {
+  const firstName = String(payload.firstName || '').trim();
+  const lastName = String(payload.lastName || '').trim();
+  const grade = String(payload.grade || '').trim();
+  const email = normalizeEmail(payload.email);
+  const phone = String(payload.phone || '').trim();
+  const address = String(payload.address || '').trim();
+  const gender = String(payload.gender || '').trim();
+  const city = String(payload.city || '').trim();
+  const state = String(payload.state || '').trim();
+  const password = String(payload.password || '');
+  const profileImageUrl = String(payload.profileImageUrl || '').trim();
+
+  if (!profileImageUrl) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Profile image is required.'
+    };
+  }
+
+  const existing = await prisma.studentUser.findFirst({
+    where: {
+      OR: [{ email }, { phone }]
+    }
+  });
+
+  if (existing) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'An account already exists with this email or phone number.'
+    };
+  }
+
+  const passwordHash = await hashPassword(password);
+  const created = await prisma.studentUser.create({
+    data: {
+      profileImageUrl,
+      firstName,
+      lastName,
+      grade,
+      email,
+      phone,
+      address,
+      gender,
+      city,
+      state,
+      passwordHash,
+      accountStatus: 'PENDING_REVIEW'
+    }
+  });
+
+  return {
+    ok: true,
+    message: 'Signup successful. Your account is under review and will be activated after admin approval.',
+    student: mapStudent(created)
+  };
+};
+
+export const loginStudent = async (payload = {}) => {
+  const email = normalizeEmail(payload.email);
+  const password = String(payload.password || '');
+  const student = await prisma.studentUser.findUnique({
+    where: { email }
+  });
+
+  if (!student) {
+    return {
+      ok: false,
+      status: 401,
+      error: 'Invalid credentials. Please check email and password.'
+    };
+  }
+
+  const isPasswordValid = await verifyPassword(password, student.passwordHash);
+  if (!isPasswordValid) {
+    return {
+      ok: false,
+      status: 401,
+      error: 'Invalid credentials. Please check email and password.'
+    };
+  }
+
+  if (student.accountStatus === 'PENDING_REVIEW') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Your account is under review. You can login after admin approval.',
+      accountStatus: student.accountStatus
+    };
+  }
+
+  if (student.accountStatus === 'REJECTED') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Your account is not approved. Please contact support.',
+      accountStatus: student.accountStatus
+    };
+  }
+
+  if (student.lifecycleStatus === 'SUSPENDED') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Your account is suspended. Please contact support.',
+      accountStatus: student.accountStatus,
+      lifecycleStatus: student.lifecycleStatus
+    };
+  }
+
+  const sessionToken = generateSessionToken();
+  const expiresAt = new Date(Date.now() + STUDENT_SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
+  await prisma.studentSession.create({
+    data: {
+      tokenHash: hashText(sessionToken),
+      expiresAt,
+      studentUserId: student.id
+    }
+  });
+
+  return {
+    ok: true,
+    message: `Welcome ${student.firstName}, login successful.`,
+    student: mapStudent(student),
+    accessToken: sessionToken,
+    session: {
+      expiresAt: expiresAt.toISOString()
+    }
+  };
+};
+
+export const reviewStudentAccount = async ({ studentId, status, reviewNote, reviewedByAdminId }) => {
+  const nextStatus = String(status || '').trim().toUpperCase();
+  if (!['APPROVED', 'REJECTED'].includes(nextStatus)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid status. Use APPROVED or REJECTED.'
+    };
+  }
+
+  const updated = await prisma.studentUser.update({
+    where: { id: String(studentId || '') },
+    data: {
+      accountStatus: nextStatus,
+      reviewedAt: new Date(),
+      reviewedByAdminId: String(reviewedByAdminId || '').trim() || null,
+      reviewNote: String(reviewNote || '').trim() || null
+    }
+  });
+
+  return {
+    ok: true,
+    message: `Student account ${nextStatus.toLowerCase()} successfully.`,
+    student: mapStudent(updated)
+  };
+};
+
+export const listStudentsForAdmin = async ({ query, status, page = 1, pageSize = 10 }) => {
+  const normalizedQuery = String(query || '').trim();
+  const normalizedStatus = String(status || '')
+    .trim()
+    .toUpperCase();
+  const allowedStatuses = new Set(['PENDING_REVIEW', 'APPROVED', 'REJECTED']);
+  const where = {};
+
+  if (allowedStatuses.has(normalizedStatus)) {
+    where.accountStatus = normalizedStatus;
+  }
+
+  if (normalizedQuery) {
+    where.OR = [
+      { firstName: { contains: normalizedQuery, mode: 'insensitive' } },
+      { lastName: { contains: normalizedQuery, mode: 'insensitive' } },
+      { email: { contains: normalizedQuery, mode: 'insensitive' } },
+      { phone: { contains: normalizedQuery, mode: 'insensitive' } }
+    ];
+  }
+
+  const safePage = Math.max(1, Number(page) || 1);
+  const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 10));
+  const skip = (safePage - 1) * safePageSize;
+
+  const [items, totalItems] = await prisma.$transaction([
+    prisma.studentUser.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: safePageSize
+    }),
+    prisma.studentUser.count({ where })
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
+
+  return {
+    ok: true,
+    items: items.map((item) => ({
+      ...mapStudent(item),
+      joinedAt: item.createdAt.toISOString()
+    })),
+    pagination: {
+      page: safePage,
+      pageSize: safePageSize,
+      totalItems,
+      totalPages
+    }
+  };
+};
+
+export const updateStudentLifecycleStatus = async ({ studentId, status }) => {
+  const nextStatus = String(status || '').trim().toUpperCase();
+  if (!['ACTIVE', 'SUSPENDED'].includes(nextStatus)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid lifecycle status. Use ACTIVE or SUSPENDED.'
+    };
+  }
+
+  const updated = await prisma.studentUser.update({
+    where: { id: String(studentId || '') },
+    data: {
+      lifecycleStatus: nextStatus
+    }
+  });
+
+  return {
+    ok: true,
+    message: `Student ${nextStatus === 'ACTIVE' ? 're-activated' : 'suspended'} successfully.`,
+    student: mapStudent(updated)
+  };
+};

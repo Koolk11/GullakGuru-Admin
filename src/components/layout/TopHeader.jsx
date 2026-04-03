@@ -1,6 +1,58 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../ui';
+import { fetchAdminProfile } from '../../services/authApi';
 
 function TopHeader({ title, breadcrumb, onMenuClick, onLogout, onProfileClick }) {
+  const [profile, setProfile] = useState({
+    fullName: 'Admin User',
+    email: 'admin@gullakguru.com',
+    profileImageUrl: ''
+  });
+
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const result = await fetchAdminProfile();
+        if (result.ok && result.user) {
+          setProfile({
+            fullName: result.user.fullName || 'Admin User',
+            email: result.user.email || 'admin@gullakguru.com',
+            profileImageUrl: result.user.profileImageUrl || ''
+          });
+        }
+      } catch (_error) {
+        // Keep fallback values if profile fetch fails.
+      }
+    };
+
+    const handleProfileUpdated = (event) => {
+      const detail = event?.detail || {};
+      setProfile((prev) => ({
+        fullName: detail.fullName || prev.fullName,
+        email: detail.email || prev.email,
+        profileImageUrl:
+          typeof detail.profileImageUrl === 'string' ? detail.profileImageUrl : prev.profileImageUrl
+      }));
+    };
+
+    loadProfile();
+    window.addEventListener('gg:profile-updated', handleProfileUpdated);
+    return () => {
+      window.removeEventListener('gg:profile-updated', handleProfileUpdated);
+    };
+  }, []);
+
+  const initials = useMemo(
+    () =>
+      String(profile.fullName || 'AU')
+        .split(' ')
+        .map((part) => part[0] || '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'AU',
+    [profile.fullName]
+  );
+
   return (
     <header className="sticky top-0 z-20 mb-6 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-soft backdrop-blur sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -33,11 +85,15 @@ function TopHeader({ title, breadcrumb, onMenuClick, onLogout, onProfileClick })
             aria-label="Open profile settings"
           >
             <div className="hidden min-w-[10.5rem] text-right sm:block">
-              <p className="text-sm font-bold text-ink-900">Admin User</p>
-              <p className="text-xs font-medium text-ink-500">admin@gullakguru.com</p>
+              <p className="text-sm font-bold text-ink-900">{profile.fullName}</p>
+              <p className="text-xs font-medium text-ink-500">{profile.email}</p>
             </div>
             <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 to-brand-400 font-bold text-brand-900 ring-2 ring-white">
-              <span>AU</span>
+              {profile.profileImageUrl ? (
+                <img src={profile.profileImageUrl} alt="Admin profile" className="h-10 w-10 rounded-full object-cover" />
+              ) : (
+                <span>{initials}</span>
+              )}
               <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
             </div>
           </button>

@@ -81,6 +81,7 @@ model StudentUser {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   sessions          StudentSession[]
+  passwordOtps      StudentPasswordResetOtp[]
 
   @@index([accountStatus, createdAt(sort: Desc)])
 }
@@ -95,5 +96,21 @@ model StudentSession {
   studentUser   StudentUser @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
 
   @@index([studentUserId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+}
+
+model StudentPasswordResetOtp {
+  id            String       @id @default(cuid())
+  email         String
+  otpHash       String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  attemptCount  Int          @default(0)
+  blockedUntil  DateTime?
+  createdAt     DateTime     @default(now())
+  studentUserId String?
+  studentUser   StudentUser? @relation(fields: [studentUserId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt(sort: Desc)])
   @@index([expiresAt])
 }

@@ -1,7 +1,21 @@
 import { prisma } from '../../../lib/prisma';
-import { generateSessionToken, hashPassword, hashText, normalizeEmail, verifyPassword } from '../../shared/security';
+import { sendOtpEmail } from '../../email/sendOtpEmail';
+import { generateOtp, generateSessionToken, hashPassword, hashText, normalizeEmail, verifyPassword } from '../../shared/security';
 
 const STUDENT_SESSION_TTL_DAYS = 7;
+const OTP_TTL_MINUTES = 10;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_BLOCK_MINUTES = 10;
+
+const getLatestStudentOtpRecord = (email) =>
+  prisma.studentPasswordResetOtp.findFirst({
+    where: {
+      email,
+      usedAt: null,
+      expiresAt: { gt: new Date() }
+    },
+    orderBy: { createdAt: 'desc' }
+  });
 
 const mapStudent = (student) => ({
   id: student.id,
@@ -152,6 +166,144 @@ export const loginStudent = async (payload = {}) => {
       expiresAt: expiresAt.toISOString()
     }
   };
+};
+
+export const createStudentPasswordResetOtp = async ({ email }) => {
+  const normalizedEmail = normalizeEmail(email);
+  const student = await prisma.studentUser.findUnique({
+    where: { email: normalizedEmail }
+  });
+
+  // Return generic success for both existent and non-existent accounts.
+  if (!student) {
+    return {
+      ok: true,
+      message: 'If an account exists for this email, OTP has been sent.'
+    };
+  }
+
+  const otp = generateOtp();
+  const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
+  const otpRecord = await prisma.studentPasswordResetOtp.create({
+    data: {
+      email: normalizedEmail,
+      otpHash: hashText(otp),
+      expiresAt,
+      studentUserId: student.id
+    }
+  });
+
+  try {
+    await sendOtpEmail({
+      toEmail: normalizedEmail,
+      otp,
+      expiryMinutes: OTP_TTL_MINUTES,
+      appName: 'Gullak Guru Web'
+    });
+  } catch (error) {
+    console.error('Failed to send student OTP email:', error);
+    await prisma.studentPasswordResetOtp.delete({
+      where: { id: otpRecord.id }
+    });
+    return { ok: false, status: 500, error: 'Unable to send OTP email. Please try again.' };
+  }
+
+  return {
+    ok: true,
+    message: 'If an account exists for this email, OTP has been sent.',
+    devOtp: process.env.NODE_ENV === 'production' ? undefined : otp
+  };
+};
+
+export const verifyStudentPasswordResetOtp = async ({ email, otp }) => {
+  const normalizedEmail = normalizeEmail(email);
+  const otpHash = hashText(String(otp || ''));
+  const latestRecord = await getLatestStudentOtpRecord(normalizedEmail);
+
+  if (!latestRecord) {
+    return { ok: false, error: 'Invalid or expired OTP. Please try again.' };
+  }
+
+  if (latestRecord.blockedUntil && latestRecord.blockedUntil > new Date()) {
+    return { ok: false, error: 'Too many wrong attempts. Please wait and try again.' };
+  }
+
+  if (latestRecord.otpHash !== otpHash) {
+    const nextAttemptCount = latestRecord.attemptCount + 1;
+    const shouldBlock = nextAttemptCount >= OTP_MAX_ATTEMPTS;
+    await prisma.studentPasswordResetOtp.update({
+      where: { id: latestRecord.id },
+      data: {
+        attemptCount: nextAttemptCount,
+        blockedUntil: shouldBlock ? new Date(Date.now() + OTP_BLOCK_MINUTES * 60 * 1000) : null
+      }
+    });
+
+    return { ok: false, error: 'Invalid or expired OTP. Please try again.' };
+  }
+
+  return { ok: true, message: 'OTP verified successfully.' };
+};
+
+export const resetStudentPasswordWithOtp = async ({ email, otp, newPassword }) => {
+  const normalizedEmail = normalizeEmail(email);
+  const otpHash = hashText(String(otp || ''));
+  const record = await getLatestStudentOtpRecord(normalizedEmail);
+
+  if (!record || record.otpHash !== otpHash) {
+    return { ok: false, error: 'Invalid or expired OTP. Please try again.' };
+  }
+
+  if (record.blockedUntil && record.blockedUntil > new Date()) {
+    return { ok: false, error: 'Too many wrong attempts. Please wait and try again.' };
+  }
+
+  if (!record.studentUserId) {
+    return { ok: false, error: 'Account not found. Please request OTP again.' };
+  }
+
+  const nextPasswordHash = await hashPassword(String(newPassword || ''));
+
+  await prisma.$transaction([
+    prisma.studentUser.update({
+      where: { id: record.studentUserId },
+      data: { passwordHash: nextPasswordHash }
+    }),
+    prisma.studentPasswordResetOtp.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() }
+    }),
+    prisma.studentSession.updateMany({
+      where: {
+        studentUserId: record.studentUserId,
+        revokedAt: null
+      },
+      data: {
+        revokedAt: new Date()
+      }
+    })
+  ]);
+
+  return { ok: true, message: 'Password reset successful. Please sign in again.' };
+};
+
+export const logoutStudentBySessionToken = async (sessionToken) => {
+  const token = String(sessionToken || '').trim();
+  if (!token) {
+    return { ok: true };
+  }
+
+  await prisma.studentSession.updateMany({
+    where: {
+      tokenHash: hashText(token),
+      revokedAt: null
+    },
+    data: {
+      revokedAt: new Date()
+    }
+  });
+
+  return { ok: true };
 };
 
 export const reviewStudentAccount = async ({ studentId, status, reviewNote, reviewedByAdminId }) => {

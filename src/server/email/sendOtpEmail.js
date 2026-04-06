@@ -19,7 +19,7 @@ const createTransporter = () =>
     }
   });
 
-export const sendOtpEmail = async ({ toEmail, otp, expiryMinutes }) => {
+export const sendOtpEmail = async ({ toEmail, otp, expiryMinutes, appName = 'Gullak Guru Admin', subject }) => {
   if (!hasSmtpConfig()) {
     throw new Error('SMTP configuration is incomplete');
   }
@@ -28,12 +28,12 @@ export const sendOtpEmail = async ({ toEmail, otp, expiryMinutes }) => {
   await transporter.sendMail({
     from: smtpFrom,
     to: toEmail,
-    subject: 'Your Gullak Guru Admin OTP',
-    text: `Your OTP is ${otp}. It is valid for ${expiryMinutes} minutes.`,
+    subject: subject || `Your ${appName} OTP`,
+    text: `Your OTP for ${appName} is ${otp}. It is valid for ${expiryMinutes} minutes.`,
     html: `
       <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111827">
         <p>Hello,</p>
-        <p>Your OTP for Gullak Guru Admin is:</p>
+        <p>Your OTP for ${appName} is:</p>
         <p style="font-size:22px;font-weight:700;letter-spacing:4px">${otp}</p>
         <p>This OTP is valid for ${expiryMinutes} minutes.</p>
         <p>If you did not request this, you can ignore this email.</p>

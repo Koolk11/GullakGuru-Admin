@@ -1,42 +1,70 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Textarea } from '../../components/ui';
 import { teamPageData } from '../../data';
+import {
+  createAdminTeamMember,
+  deleteAdminTeamMember,
+  fetchAdminTeamPageDraft,
+  fetchAdminTeamMembers,
+  publishAdminTeamPage,
+  saveAdminTeamPageDraft,
+  updateAdminTeamMember
+} from '../../services/teamPageApi';
 
 const initialMemberForm = {
   name: '',
   role: '',
-  photoUrl: '',
   bio: '',
-  order: 1
+  order: 1,
+  imageFile: null
 };
 
-const formatDate = () => new Date().toISOString().slice(0, 10);
+const validateForm = ({ form, isEdit }) => {
+  const fieldErrors = {};
+  const name = String(form.name || '').trim();
+  const role = String(form.role || '').trim();
+  const bio = String(form.bio || '').trim();
+  const order = Number(form.order);
 
-const createIdAllocator = (existingItems, prefix) => {
-  const largest = existingItems.reduce((maxValue, item) => {
-    const match = String(item.id).match(/\d+$/);
-    if (!match) return maxValue;
-    return Math.max(maxValue, Number(match[0]));
-  }, 0);
+  if (!name) fieldErrors.name = 'Name is required.';
+  else if (name.length < 2 || name.length > 60) fieldErrors.name = 'Name should be 2-60 characters.';
 
-  let nextNumber = largest + 1;
-  return () => {
-    const id = `${prefix}${String(nextNumber).padStart(3, '0')}`;
-    nextNumber += 1;
-    return id;
-  };
+  if (!role) fieldErrors.role = 'Role is required.';
+  else if (role.length < 2 || role.length > 80) fieldErrors.role = 'Role should be 2-80 characters.';
+
+  if (!bio) fieldErrors.bio = 'Description is required.';
+  else if (bio.length < 10 || bio.length > 500) fieldErrors.bio = 'Description should be 10-500 characters.';
+
+  if (!Number.isInteger(order) || order < 1 || order > 999) {
+    fieldErrors.order = 'Display order must be a whole number between 1 and 999.';
+  }
+
+  if (!isEdit && !form.imageFile) {
+    fieldErrors.image = 'Please upload a member photo.';
+  }
+
+  return fieldErrors;
 };
 
 function TeamPageManager() {
   const [heroTitle, setHeroTitle] = useState(teamPageData.heroTitle);
   const [heroDescription, setHeroDescription] = useState(teamPageData.heroDescription);
   const [publishedAt, setPublishedAt] = useState(teamPageData.publishedAt);
-  const [members, setMembers] = useState(teamPageData.members);
+  const [members, setMembers] = useState([]);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(true);
+
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [memberToDelete, setMemberToDelete] = useState(null);
   const [editingMember, setEditingMember] = useState(null);
   const [form, setForm] = useState(initialMemberForm);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [isSubmittingMember, setIsSubmittingMember] = useState(false);
+  const [isDeletingMember, setIsDeletingMember] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [heroFieldErrors, setHeroFieldErrors] = useState({});
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const sortedMembers = useMemo(
     () => [...members].sort((a, b) => Number(a.order) - Number(b.order)),
@@ -51,73 +79,186 @@ function TeamPageManager() {
     [members.length, publishedAt]
   );
 
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadPage = async () => {
+      setIsLoadingMembers(true);
+      try {
+        const [membersResult, pageResult] = await Promise.all([fetchAdminTeamMembers(), fetchAdminTeamPageDraft()]);
+        if (isCancelled) return;
+        setMembers(membersResult.items || []);
+        if (pageResult.page) {
+          setHeroTitle(pageResult.page.heroTitle || '');
+          setHeroDescription(pageResult.page.heroDescription || '');
+          setPublishedAt(pageResult.page.publishedAt || '');
+        }
+      } catch (error) {
+        if (isCancelled) return;
+        toast.error(error.message || 'Unable to load team page data.');
+      } finally {
+        if (!isCancelled) setIsLoadingMembers(false);
+      }
+    };
+
+    loadPage();
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
   const closeMemberModal = () => {
+    if (isSubmittingMember) return;
     setIsMemberModalOpen(false);
     setEditingMember(null);
     setForm(initialMemberForm);
+    setFieldErrors({});
   };
 
   const openAddModal = () => {
     setEditingMember(null);
+    setFieldErrors({});
     setForm({ ...initialMemberForm, order: members.length + 1 });
     setIsMemberModalOpen(true);
   };
 
   const openEditModal = (member) => {
     setEditingMember(member);
+    setFieldErrors({});
     setForm({
       name: member.name,
       role: member.role,
-      photoUrl: member.photoUrl,
       bio: member.bio,
-      order: member.order
+      order: member.order,
+      imageFile: null
     });
     setIsMemberModalOpen(true);
   };
 
-  const saveMember = (event) => {
+  const saveMember = async (event) => {
     event.preventDefault();
 
-    if (editingMember) {
-      setMembers((prev) =>
-        prev.map((member) =>
-          member.id === editingMember.id
-            ? {
-                ...member,
-                ...form,
-                order: Number(form.order)
-              }
-            : member
-        )
-      );
-      closeMemberModal();
+    const nextFieldErrors = validateForm({
+      form,
+      isEdit: Boolean(editingMember)
+    });
+    if (Object.keys(nextFieldErrors).length) {
+      setFieldErrors(nextFieldErrors);
       return;
     }
 
-    const nextMemberId = createIdAllocator(members, 'TM-');
-    const newMember = {
-      id: nextMemberId(),
-      ...form,
-      order: Number(form.order)
-    };
-    setMembers((prev) => [...prev, newMember]);
-    closeMemberModal();
+    setIsSubmittingMember(true);
+    setFieldErrors({});
+
+    try {
+      if (editingMember) {
+        const result = await updateAdminTeamMember({
+          memberId: editingMember.id,
+          name: form.name,
+          role: form.role,
+          bio: form.bio,
+          order: form.order,
+          imageFile: form.imageFile
+        });
+
+        setMembers((prev) => prev.map((member) => (member.id === editingMember.id ? result.item : member)));
+        toast.success(result.message || 'Team member updated successfully.');
+      } else {
+        const result = await createAdminTeamMember({
+          name: form.name,
+          role: form.role,
+          bio: form.bio,
+          order: form.order,
+          imageFile: form.imageFile
+        });
+
+        setMembers((prev) => [...prev, result.item]);
+        toast.success(result.message || 'Team member added successfully.');
+      }
+
+      closeMemberModal();
+    } catch (error) {
+      if (error?.fieldErrors && typeof error.fieldErrors === 'object') {
+        setFieldErrors(error.fieldErrors);
+      }
+      toast.error(error.message || 'Unable to save team member.');
+    } finally {
+      setIsSubmittingMember(false);
+    }
   };
 
-  const confirmDelete = () => {
-    if (!memberToDelete) return;
-    setMembers((prev) => prev.filter((member) => member.id !== memberToDelete.id));
-    setMemberToDelete(null);
+  const updateFormField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => {
+      if (!prev?.[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   };
 
-  const publishTeamPage = () => {
-    const publishDate = formatDate();
-    setPublishedAt(publishDate);
-    setStatusMessage(`Team page published on ${publishDate}.`);
+  const updateHeroField = (field, value) => {
+    if (field === 'heroTitle') setHeroTitle(value);
+    if (field === 'heroDescription') setHeroDescription(value);
+    setHeroFieldErrors((prev) => {
+      if (!prev?.[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   };
 
-  const savePageContent = () => {
-    setStatusMessage('Team page draft saved. Click "Publish Team Page" when ready for students.');
+  const confirmDelete = async () => {
+    if (!memberToDelete?.id) return;
+
+    setIsDeletingMember(true);
+    try {
+      const result = await deleteAdminTeamMember({ memberId: memberToDelete.id });
+      setMembers((prev) => prev.filter((member) => member.id !== memberToDelete.id));
+      setMemberToDelete(null);
+      toast.success(result.message || 'Team member deleted successfully.');
+    } catch (error) {
+      toast.error(error.message || 'Unable to delete team member.');
+    } finally {
+      setIsDeletingMember(false);
+    }
+  };
+
+  const savePageContent = async () => {
+    setIsSavingDraft(true);
+    setHeroFieldErrors({});
+    try {
+      const result = await saveAdminTeamPageDraft({
+        heroTitle,
+        heroDescription
+      });
+      if (result.page) {
+        setHeroTitle(result.page.heroTitle || '');
+        setHeroDescription(result.page.heroDescription || '');
+      }
+      toast.success(result.message || 'Team page draft saved.');
+    } catch (error) {
+      if (error?.fieldErrors && typeof error.fieldErrors === 'object') {
+        setHeroFieldErrors(error.fieldErrors);
+      }
+      toast.error(error.message || 'Unable to save team page draft.');
+    } finally {
+      setIsSavingDraft(false);
+    }
+  };
+
+  const publishTeamPage = async () => {
+    setIsPublishing(true);
+    try {
+      const result = await publishAdminTeamPage();
+      setPublishedAt(result.publishedAt || '');
+      setStatusMessage(result.message || 'Team page published successfully.');
+      toast.success(result.message || 'Team page published successfully.');
+    } catch (error) {
+      toast.error(error.message || 'Unable to publish team page.');
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   return (
@@ -128,8 +269,8 @@ function TeamPageManager() {
         actionLabel="Add Team Member"
         onAction={openAddModal}
         rightSlot={
-          <Button type="button" variant="outline" onClick={publishTeamPage}>
-            Publish Team Page
+          <Button type="button" variant="outline" className="w-40" onClick={publishTeamPage} disabled={isPublishing}>
+            {isPublishing ? 'Publishing...' : 'Publish Team Page'}
           </Button>
         }
       />
@@ -159,26 +300,31 @@ function TeamPageManager() {
         <div className="space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-ink-700">Hero title</label>
-            <Input value={heroTitle} onChange={(event) => setHeroTitle(event.target.value)} required />
+            <Input value={heroTitle} onChange={(event) => updateHeroField('heroTitle', event.target.value)} />
+            {heroFieldErrors.heroTitle ? <p className="mt-1 text-xs font-medium text-red-600">{heroFieldErrors.heroTitle}</p> : null}
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-ink-700">Hero description</label>
             <Textarea
               rows={3}
               value={heroDescription}
-              onChange={(event) => setHeroDescription(event.target.value)}
-              required
+              onChange={(event) => updateHeroField('heroDescription', event.target.value)}
             />
+            {heroFieldErrors.heroDescription ? (
+              <p className="mt-1 text-xs font-medium text-red-600">{heroFieldErrors.heroDescription}</p>
+            ) : null}
           </div>
           <div className="flex justify-end">
-            <Button type="button" onClick={savePageContent}>
-              Save Draft
+            <Button type="button" className="w-32" onClick={savePageContent} disabled={isSavingDraft}>
+              {isSavingDraft ? 'Saving...' : 'Save Draft'}
             </Button>
           </div>
         </div>
       </Card>
 
-      {!sortedMembers.length ? (
+      {isLoadingMembers ? (
+        <Card className="p-5 text-sm text-ink-600">Loading team members...</Card>
+      ) : !sortedMembers.length ? (
         <EmptyState
           title="No team members yet"
           description="Add members with photos and descriptions to build a complete Team page."
@@ -219,7 +365,11 @@ function TeamPageManager() {
               }
             >
               <div className="h-56 w-full overflow-hidden bg-slate-100">
-                <img src={member.photoUrl} alt={member.name} className="h-full w-full object-contain object-top p-2" />
+                <img
+                  src={member.photoUrl || '/placeholder-avatar.png'}
+                  alt={member.name}
+                  className="h-full w-full object-contain object-top p-2"
+                />
               </div>
               <div className="p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -239,40 +389,38 @@ function TeamPageManager() {
         title={editingMember ? 'Edit Team Member' : 'Add Team Member'}
         onClose={closeMemberModal}
       >
-        <form className="space-y-4" onSubmit={saveMember}>
+        <form className="space-y-4" onSubmit={saveMember} noValidate>
           <div>
             <label className="mb-1 block text-sm font-medium text-ink-700">Name</label>
             <Input
               value={form.name}
-              onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+              onChange={(event) => updateFormField('name', event.target.value)}
               placeholder="Full name"
-              required
             />
+            {fieldErrors.name ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p> : null}
           </div>
 
           <div>
             <label className="mb-1 block text-sm font-medium text-ink-700">Role</label>
             <Input
               value={form.role}
-              onChange={(event) => setForm((prev) => ({ ...prev, role: event.target.value }))}
+              onChange={(event) => updateFormField('role', event.target.value)}
               placeholder="Team role"
-              required
             />
+            {fieldErrors.role ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.role}</p> : null}
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">Photo URL</label>
+            <label className="mb-1 block text-sm font-medium text-ink-700">Upload photo</label>
             <Input
-              value={form.photoUrl}
-              onChange={(event) => setForm((prev) => ({ ...prev, photoUrl: event.target.value }))}
-              placeholder="https://..."
-              required
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="h-auto p-2"
+              onChange={(event) =>
+                updateFormField('imageFile', event.target.files?.[0] || null)
+              }
             />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">Upload photo placeholder</label>
-            <Input type="file" accept="image/*" className="h-auto p-2" />
+            {fieldErrors.image ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.image}</p> : null}
           </div>
 
           <div>
@@ -280,10 +428,10 @@ function TeamPageManager() {
             <Textarea
               rows={4}
               value={form.bio}
-              onChange={(event) => setForm((prev) => ({ ...prev, bio: event.target.value }))}
+              onChange={(event) => updateFormField('bio', event.target.value)}
               placeholder="Short bio shown on Team page"
-              required
             />
+            {fieldErrors.bio ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.bio}</p> : null}
           </div>
 
           <div>
@@ -291,17 +439,20 @@ function TeamPageManager() {
             <Input
               type="number"
               min={1}
+              max={999}
               value={form.order}
-              onChange={(event) => setForm((prev) => ({ ...prev, order: Number(event.target.value) }))}
-              required
+              onChange={(event) => updateFormField('order', Number(event.target.value))}
             />
+            {fieldErrors.order ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.order}</p> : null}
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={closeMemberModal}>
+            <Button type="button" variant="ghost" onClick={closeMemberModal} disabled={isSubmittingMember}>
               Cancel
             </Button>
-            <Button type="submit">{editingMember ? 'Save Changes' : 'Add Member'}</Button>
+            <Button type="submit" className="w-32" disabled={isSubmittingMember}>
+              {isSubmittingMember ? (editingMember ? 'Saving...' : 'Adding...') : editingMember ? 'Save Changes' : 'Add Member'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -309,18 +460,18 @@ function TeamPageManager() {
       <Modal
         open={Boolean(memberToDelete)}
         title="Delete Team Member"
-        onClose={() => setMemberToDelete(null)}
+        onClose={() => (isDeletingMember ? null : setMemberToDelete(null))}
         className="max-w-md"
       >
         <p className="text-sm text-ink-600">
           Delete <span className="font-semibold text-ink-900">{memberToDelete?.name}</span> from the Team page?
         </p>
         <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={() => setMemberToDelete(null)}>
+          <Button type="button" variant="ghost" onClick={() => setMemberToDelete(null)} disabled={isDeletingMember}>
             Cancel
           </Button>
-          <Button type="button" variant="danger" onClick={confirmDelete}>
-            Delete Member
+          <Button type="button" variant="danger" className="min-w-28" onClick={confirmDelete} disabled={isDeletingMember}>
+            {isDeletingMember ? 'Deleting...' : 'Delete Member'}
           </Button>
         </div>
       </Modal>

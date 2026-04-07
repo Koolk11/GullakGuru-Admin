@@ -31,6 +31,11 @@ enum StudentLifecycleStatus {
   SUSPENDED
 }
 
+enum ContactReportStatus {
+  PENDING
+  RESPONDED
+}
+
 model PasswordResetOtp {
   id           String     @id @default(cuid())
   email        String
@@ -82,8 +87,30 @@ model StudentUser {
   updatedAt         DateTime             @updatedAt
   sessions          StudentSession[]
   passwordOtps      StudentPasswordResetOtp[]
+  contactReports    StudentContactReport[]
 
   @@index([accountStatus, createdAt(sort: Desc)])
+}
+
+model StudentContactReport {
+  id            String      @id @default(cuid())
+  studentUserId String
+  studentUser   StudentUser @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+  name          String
+  email         String
+  priority      String
+  status        ContactReportStatus @default(PENDING)
+  respondedAt   DateTime?
+  respondedByAdminId String?
+  subject       String
+  message       String
+  attachmentUrls Json?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([studentUserId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
 }
 
 model StudentSession {
@@ -113,4 +140,42 @@ model StudentPasswordResetOtp {
 
   @@index([email, createdAt(sort: Desc)])
   @@index([expiresAt])
+}
+
+model TeamMember {
+  id         String   @id @default(cuid())
+  name       String
+  role       String
+  photoUrl   String
+  bio        String
+  order      Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([order, createdAt(sort: Desc)])
+}
+
+model TeamMemberPublished {
+  id           String   @id @default(cuid())
+  sourceMemberId String?
+  name         String
+  role         String
+  photoUrl     String
+  bio          String
+  order        Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([order, createdAt(sort: Desc)])
+}
+
+model TeamPageContent {
+  id                    String   @id @default(cuid())
+  draftHeroTitle        String
+  draftHeroDescription  String
+  publishedHeroTitle    String
+  publishedHeroDescription String
+  publishedAt           DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 }

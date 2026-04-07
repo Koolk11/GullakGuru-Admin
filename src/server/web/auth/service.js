@@ -17,6 +17,18 @@ const getLatestStudentOtpRecord = (email) =>
     orderBy: { createdAt: 'desc' }
   });
 
+const getActiveStudentSession = (sessionToken) =>
+  prisma.studentSession.findFirst({
+    where: {
+      tokenHash: hashText(String(sessionToken || '')),
+      revokedAt: null,
+      expiresAt: { gt: new Date() }
+    },
+    include: {
+      studentUser: true
+    }
+  });
+
 const mapStudent = (student) => ({
   id: student.id,
   profileImageUrl: student.profileImageUrl || '',
@@ -306,6 +318,92 @@ export const logoutStudentBySessionToken = async (sessionToken) => {
   return { ok: true };
 };
 
+export const getStudentProfileBySessionToken = async (sessionToken) => {
+  const session = await getActiveStudentSession(sessionToken);
+  if (!session?.studentUser) {
+    return { ok: false, status: 401, error: 'Unauthorized access. Please login again.' };
+  }
+
+  return {
+    ok: true,
+    student: mapStudent(session.studentUser)
+  };
+};
+
+export const updateStudentProfileBySessionToken = async (sessionToken, payload = {}) => {
+  const session = await getActiveStudentSession(sessionToken);
+  if (!session?.studentUser) {
+    return { ok: false, status: 401, error: 'Unauthorized access. Please login again.' };
+  }
+
+  try {
+    const updated = await prisma.studentUser.update({
+      where: { id: session.studentUserId },
+      data: {
+        firstName: String(payload.firstName || '').trim(),
+        lastName: String(payload.lastName || '').trim(),
+        grade: String(payload.grade || '').trim(),
+        email: normalizeEmail(payload.email),
+        phone: String(payload.phone || '').trim(),
+        address: String(payload.address || '').trim(),
+        gender: String(payload.gender || '').trim().toLowerCase(),
+        city: String(payload.city || '').trim(),
+        state: String(payload.state || '').trim(),
+        ...(payload.profileImageUrl ? { profileImageUrl: String(payload.profileImageUrl).trim() } : {})
+      }
+    });
+
+    return {
+      ok: true,
+      student: mapStudent(updated),
+      message: 'Profile updated successfully.'
+    };
+  } catch (error) {
+    if (error?.code === 'P2002') {
+      const target = Array.isArray(error?.meta?.target) ? error.meta.target.join(',') : String(error?.meta?.target || '');
+      if (target.includes('email')) {
+        return { ok: false, status: 409, error: 'This email is already used by another account.' };
+      }
+      if (target.includes('phone')) {
+        return { ok: false, status: 409, error: 'This mobile number is already used by another account.' };
+      }
+      return { ok: false, status: 409, error: 'A unique field value is already used by another account.' };
+    }
+    throw error;
+  }
+};
+
+export const changeStudentPasswordBySessionToken = async (sessionToken, payload = {}) => {
+  const session = await getActiveStudentSession(sessionToken);
+  if (!session?.studentUser) {
+    return { ok: false, status: 401, error: 'Unauthorized access. Please login again.' };
+  }
+
+  const currentPassword = String(payload.currentPassword || '');
+  const nextPassword = String(payload.password || '');
+  const currentValid = await verifyPassword(currentPassword, session.studentUser.passwordHash);
+
+  if (!currentValid) {
+    return { ok: false, status: 400, error: 'Current password is incorrect.' };
+  }
+
+  if (currentPassword === nextPassword) {
+    return { ok: false, status: 400, error: 'New password must be different from current password.' };
+  }
+
+  const nextPasswordHash = await hashPassword(nextPassword);
+
+  await prisma.studentUser.update({
+    where: { id: session.studentUserId },
+    data: { passwordHash: nextPasswordHash }
+  });
+
+  return {
+    ok: true,
+    message: 'Password changed successfully.'
+  };
+};
+
 export const reviewStudentAccount = async ({ studentId, status, reviewNote, reviewedByAdminId }) => {
   const nextStatus = String(status || '').trim().toUpperCase();
   if (!['APPROVED', 'REJECTED'].includes(nextStatus)) {
@@ -381,6 +479,30 @@ export const listStudentsForAdmin = async ({ query, status, page = 1, pageSize =
       pageSize: safePageSize,
       totalItems,
       totalPages
+    }
+  };
+};
+
+export const getStudentDetailForAdmin = async ({ studentId }) => {
+  const safeStudentId = String(studentId || '').trim();
+  if (!safeStudentId) {
+    return { ok: false, status: 400, error: 'Invalid student id.' };
+  }
+
+  const student = await prisma.studentUser.findUnique({
+    where: { id: safeStudentId }
+  });
+
+  if (!student) {
+    return { ok: false, status: 404, error: 'Student not found.' };
+  }
+
+  return {
+    ok: true,
+    student: {
+      ...mapStudent(student),
+      joinedAt: student.createdAt.toISOString(),
+      updatedAt: student.updatedAt.toISOString()
     }
   };
 };

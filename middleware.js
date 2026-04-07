@@ -21,6 +21,7 @@ const buildCorsHeaders = (allowOrigin) => {
   headers.set('Access-Control-Allow-Origin', allowOrigin);
   headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  headers.set('Access-Control-Allow-Credentials', 'true');
   headers.set('Access-Control-Max-Age', '86400');
   headers.set('Vary', 'Origin');
   return headers;
@@ -28,7 +29,7 @@ const buildCorsHeaders = (allowOrigin) => {
 
 const resolveAllowedOrigin = (requestOrigin, allowedOrigins) => {
   if (!requestOrigin) return null;
-  if (allowedOrigins.includes('*')) return '*';
+  if (allowedOrigins.includes('*')) return requestOrigin;
 
   const normalizedRequestOrigin = normalizeOrigin(requestOrigin);
   return allowedOrigins.includes(normalizedRequestOrigin) ? requestOrigin : null;
@@ -44,13 +45,17 @@ export function middleware(request) {
   }
 
   if (request.method === 'OPTIONS') {
-    const preflightHeaders = buildCorsHeaders(allowedOrigin || '*');
+    const preflightHeaders = buildCorsHeaders(allowedOrigin || requestOrigin || '*');
+    const requestedHeaders = request.headers.get('access-control-request-headers');
+    if (requestedHeaders) {
+      preflightHeaders.set('Access-Control-Allow-Headers', requestedHeaders);
+    }
     return new NextResponse(null, { status: 204, headers: preflightHeaders });
   }
 
   const response = NextResponse.next();
   if (requestOrigin) {
-    const corsHeaders = buildCorsHeaders(allowedOrigin || '*');
+    const corsHeaders = buildCorsHeaders(allowedOrigin || requestOrigin || '*');
     corsHeaders.forEach((value, key) => response.headers.set(key, value));
   }
 

@@ -93,3 +93,27 @@ export const updateStudentLifecycle = async ({ studentId, status }) => {
     student: body?.student || null
   };
 };
+
+export const fetchAdminStudentDetail = async ({ studentId }) => {
+  const safeStudentId = String(studentId || '').trim();
+  if (!safeStudentId) {
+    throw new Error('Invalid student id.');
+  }
+
+  const response = await fetch(`/api/admin/students/${encodeURIComponent(safeStudentId)}`, {
+    method: 'GET',
+    headers: {
+      ...getAuthHeaders()
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+
+  const body = await response.json();
+  return {
+    ok: body?.ok === true,
+    student: body?.student || null
+  };
+};

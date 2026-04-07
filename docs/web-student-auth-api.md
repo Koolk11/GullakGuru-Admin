@@ -134,6 +134,169 @@ Request body:
 }
 ```
 
+## 4) Contact Us (Public)
+
+- Method: `POST`
+- Endpoint: `/api/web/v1/contact` (alias: `/api/web/v1/contact-us`)
+- Content-Type: `application/json`
+
+Request body:
+
+```json
+{
+  "email": "visitor@example.com",
+  "subject": "Volunteer opportunity",
+  "message": "I want to volunteer for weekend mentoring sessions."
+}
+```
+
+Validation:
+
+- `email` must be a valid email format
+- `subject` length: 3 to 120 characters
+- `message` length: 10 to 2000 characters
+
+Success response:
+
+```json
+{
+  "ok": true,
+  "message": "Your request has been sent successfully. Our team will get back to you soon."
+}
+```
+
+## 5) Student Profile (Authenticated)
+
+### 5.1 Get Profile
+
+- Method: `GET`
+- Endpoint: `/api/web/v1/auth/profile`
+- Header: `Authorization: Bearer <student-access-token>` (or `student_auth_session` cookie)
+
+Success response:
+
+```json
+{
+  "ok": true,
+  "student": {
+    "id": "...",
+    "profileImageUrl": "...",
+    "firstName": "Riya",
+    "lastName": "Sharma",
+    "grade": "11",
+    "email": "student@gullakguru.com",
+    "phone": "+919876543210",
+    "address": "Lane 4, Aundh",
+    "gender": "female",
+    "city": "Pune",
+    "state": "Maharashtra",
+    "accountStatus": "APPROVED",
+    "lifecycleStatus": "ACTIVE",
+    "reviewedAt": null,
+    "reviewNote": ""
+  },
+  "message": "Profile loaded successfully."
+}
+```
+
+### 5.2 Edit Profile (FormData)
+
+- Method: `POST`
+- Endpoint: `/api/web/v1/auth/edit-profile`
+- Content-Type: `multipart/form-data`
+- Header: `Authorization: Bearer <student-access-token>` (or `student_auth_session` cookie)
+
+FormData fields:
+
+- `firstName` (required)
+- `lastName` (required)
+- `email` (required)
+- `phone` (required)
+- `grade` (required)
+- `address` (required)
+- `gender` (required, one of: `male`, `female`, `other`, `prefer_not_to_say`)
+- `city` (required)
+- `state` (required)
+- `profileImage` or `image` (optional file; JPG/PNG/WEBP; max 2MB)
+
+Success response:
+
+```json
+{
+  "ok": true,
+  "student": {
+    "id": "...",
+    "profileImageUrl": "...",
+    "firstName": "Riya",
+    "lastName": "Sharma",
+    "grade": "11",
+    "email": "student@gullakguru.com",
+    "phone": "+919876543210",
+    "address": "Lane 4, Aundh",
+    "gender": "female",
+    "city": "Pune",
+    "state": "Maharashtra",
+    "accountStatus": "APPROVED",
+    "lifecycleStatus": "ACTIVE",
+    "reviewedAt": null,
+    "reviewNote": ""
+  },
+  "message": "Profile updated successfully."
+}
+```
+
+## 6) Change Password (Authenticated)
+
+- Method: `POST`
+- Endpoint: `/api/web/v1/auth/change-password`
+- Content-Type: `application/json`
+- Header: `Authorization: Bearer <student-access-token>` (or `student_auth_session` cookie)
+
+Request body:
+
+```json
+{
+  "currentPassword": "Old@123",
+  "password": "NewPass@123",
+  "password_confirmation": "NewPass@123"
+}
+```
+
+Success response:
+
+```json
+{
+  "ok": true,
+  "message": "Password changed successfully."
+}
+```
+
+## 7) Contact Us (Authenticated Student)
+
+- Method: `POST`
+- Endpoint: `/api/web/v1/auth/contact-us`
+- Content-Type: `application/json` or `multipart/form-data`
+- Header: `Authorization: Bearer <student-access-token>` (or `student_auth_session` cookie)
+
+Request fields:
+
+```json
+{
+  "email": "student@gullakguru.com",
+  "priority": "TECHNICAL_AND_ACCOUNT_HELP",
+  "subject": "Need help with quiz progress",
+  "message": "My progress chart is not updating after completing quizzes."
+}
+```
+
+Notes:
+
+- This endpoint is for logged-in students only.
+- `email` must match the authenticated student's registered email.
+- `priority` currently supports only `TECHNICAL_AND_ACCOUNT_HELP`.
+- Optional attachments are supported via `multipart/form-data` keys: `attachments` (multiple), `images` (multiple), or `image` (single). Only JPG/PNG/WEBP, max 2MB each, max 5 files.
+- This stores records in DB for admin-side report listing.
+
 Allowed status values:
 
 - `APPROVED`

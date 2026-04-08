@@ -36,6 +36,11 @@ enum ContactReportStatus {
   RESPONDED
 }
 
+enum BlogPostStatus {
+  DRAFT
+  PUBLISHED
+}
+
 model PasswordResetOtp {
   id           String     @id @default(cuid())
   email        String
@@ -178,4 +183,50 @@ model TeamPageContent {
   publishedAt           DateTime?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
+}
+
+model BlogPost {
+  id          String         @id @default(cuid())
+  title       String
+  author      String
+  googleDocUrl String
+  summary     String
+  tags        String
+  status      BlogPostStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([title])
+}
+
+model BlogPostPublished {
+  id           String   @id @default(cuid())
+  sourcePostId String   @unique
+  title        String
+  author       String
+  googleDocUrl String
+  summary      String
+  tags         String
+  publishedAt  DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([publishedAt(sort: Desc)])
+}
+
+model Topic {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  mediaType   String
+  mediaUrl    String
+  mediaItems  Json?
+  videosAdded Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedAt(sort: Desc)])
+  @@index([title])
 }

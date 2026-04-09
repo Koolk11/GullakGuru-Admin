@@ -31,6 +31,11 @@ enum StudentLifecycleStatus {
   SUSPENDED
 }
 
+enum StudentLessonProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
 enum ContactReportStatus {
   PENDING
   RESPONDED
@@ -39,6 +44,18 @@ enum ContactReportStatus {
 enum BlogPostStatus {
   DRAFT
   PUBLISHED
+}
+
+enum QuizDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuizLevel {
+  ELEMENTARY
+  MIDDLE_SCHOOL
+  HIGH_SCHOOL
 }
 
 model PasswordResetOtp {
@@ -93,6 +110,7 @@ model StudentUser {
   sessions          StudentSession[]
   passwordOtps      StudentPasswordResetOtp[]
   contactReports    StudentContactReport[]
+  lessonProgresses  StudentTopicLessonProgress[]
 
   @@index([accountStatus, createdAt(sort: Desc)])
 }
@@ -226,7 +244,76 @@ model Topic {
   videosAdded Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  lessons     TopicLesson[]
 
   @@index([updatedAt(sort: Desc)])
   @@index([title])
+}
+
+model TopicLesson {
+  id          String   @id @default(cuid())
+  topicId     String
+  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  mediaType   String
+  mediaUrl    String
+  order       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  studentProgresses StudentTopicLessonProgress[]
+
+  @@index([topicId, order])
+  @@index([topicId, updatedAt(sort: Desc)])
+}
+
+model StudentTopicLessonProgress {
+  id            String                      @id @default(cuid())
+  studentUserId String
+  lessonId      String
+  status        StudentLessonProgressStatus
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
+  studentUser   StudentUser                 @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+  lesson        TopicLesson                 @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentUserId, lessonId])
+  @@index([studentUserId, status])
+  @@index([lessonId])
+}
+
+model Quiz {
+  id         String         @id @default(cuid())
+  title      String
+  importKey  String         @unique
+  topic      String
+  difficulty QuizDifficulty
+  level      QuizLevel
+  description String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  questions  QuizQuestion[]
+
+  @@index([title])
+  @@index([updatedAt(sort: Desc)])
+}
+
+model QuizQuestion {
+  id              String   @id @default(cuid())
+  quizId          String
+  quiz            Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question        String
+  optionA         String
+  optionB         String
+  optionC         String
+  optionD         String
+  correctOptionId String
+  explanation     String
+  order           Int
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([quizId, order])
 }

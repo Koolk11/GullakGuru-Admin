@@ -18,13 +18,33 @@ const resolveRenderableImageUrl = (url) => {
 
 function MediaPreview({ type, url, alt = 'Media preview', className = 'h-20 w-28' }) {
   const imageUrl = resolveRenderableImageUrl(url);
+  const safeUrl = String(url || '').trim();
 
   return (
     <div className={`overflow-hidden rounded-lg border border-slate-200 bg-surface-muted ${className}`}>
       {type === 'video' ? (
-        <video src={url} className="h-full w-full object-cover" muted />
+        safeUrl ? (
+          <video
+            src={safeUrl}
+            className="h-full w-full object-cover"
+            controls
+            preload="metadata"
+            playsInline
+            muted
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-xs font-medium text-slate-500">
+            No video
+          </div>
+        )
       ) : (
-        <img src={imageUrl} alt={alt} className="h-full w-full object-cover" />
+        imageUrl ? (
+          <img src={imageUrl} alt={alt} className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-xs font-medium text-slate-500">
+            No image
+          </div>
+        )
       )}
     </div>
   );

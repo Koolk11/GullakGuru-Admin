@@ -18,7 +18,7 @@ import {
   TableWrapper,
   Textarea
 } from '../../components/ui';
-import { createAdminTopic, deleteAdminTopic, fetchAdminTopics, updateAdminTopic } from '../../services/topicsApi';
+import { createAdminTopic, deleteAdminTopic, fetchAdminTopics, updateAdminTopic, uploadAdminTopicMedia } from '../../services/topicsApi';
 
 const PAGE_SIZE = 6;
 
@@ -35,7 +35,6 @@ const validateTopicForm = (form) => {
   const title = String(form.title || '').trim();
   const description = String(form.description || '').trim();
   const mediaType = String(form.mediaType || '').trim().toLowerCase();
-  const mediaUrl = String(form.mediaUrl || '').trim();
 
   if (!title) fieldErrors.title = 'Topic title is required.';
   else if (title.length < 3 || title.length > 120) fieldErrors.title = 'Topic title should be 3-120 characters.';
@@ -45,19 +44,6 @@ const validateTopicForm = (form) => {
 
   if (!mediaType) fieldErrors.mediaType = 'Image / Video is required.';
   else if (!['image', 'video'].includes(mediaType)) fieldErrors.mediaType = 'Media type must be image or video.';
-
-  if (!mediaUrl) {
-    fieldErrors.mediaUrl = 'Media URL is required.';
-  } else {
-    try {
-      const parsed = new URL(mediaUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        fieldErrors.mediaUrl = 'Please enter a valid media URL.';
-      }
-    } catch (_error) {
-      fieldErrors.mediaUrl = 'Please enter a valid media URL.';
-    }
-  }
 
   return fieldErrors;
 };
@@ -82,11 +68,13 @@ function TopicsPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [mediaFile, setMediaFile] = useState(null);
+  const [mediaPreviewUrl, setMediaPreviewUrl] = useState('');
 
   const [searchValue, setSearchValue] = useState(queryFromUrl);
   const [currentPage, setCurrentPage] = useState(pageFromUrl);
 
-  const hasMedia = useMemo(() => Boolean(form.mediaUrl.trim()), [form.mediaUrl]);
+  const hasMedia = useMemo(() => Boolean(mediaPreviewUrl || form.mediaUrl.trim()), [form.mediaUrl, mediaPreviewUrl]);
 
   const loadTopics = useCallback(
     async ({ query, page, withLoader = true }) => {
@@ -161,12 +149,16 @@ function TopicsPage() {
     setIsAddModalOpen(false);
     setEditingTopic(null);
     setForm(initialForm);
+    setMediaFile(null);
+    setMediaPreviewUrl('');
     setFieldErrors({});
   };
 
   const openCreateTopicModal = () => {
     setEditingTopic(null);
     setForm(initialForm);
+    setMediaFile(null);
+    setMediaPreviewUrl('');
     setFieldErrors({});
     setIsAddModalOpen(true);
   };
@@ -179,6 +171,8 @@ function TopicsPage() {
       mediaType: topic.mediaType || 'image',
       mediaUrl: topic.mediaUrl || ''
     });
+    setMediaFile(null);
+    setMediaPreviewUrl(topic.mediaUrl || '');
     setFieldErrors({});
     setIsAddModalOpen(true);
   };
@@ -192,6 +186,30 @@ function TopicsPage() {
       return next;
     });
   };
+
+  const updateMediaFile = (file) => {
+    setMediaFile(file || null);
+    setFieldErrors((prev) => {
+      if (!prev?.mediaUrl) return prev;
+      const next = { ...prev };
+      delete next.mediaUrl;
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!mediaFile) {
+      if (editingTopic?.mediaUrl) setMediaPreviewUrl(editingTopic.mediaUrl);
+      else setMediaPreviewUrl('');
+      return undefined;
+    }
+
+    const objectUrl = URL.createObjectURL(mediaFile);
+    setMediaPreviewUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [editingTopic?.mediaUrl, mediaFile]);
 
   const handleSearchChange = (event) => {
     const nextValue = event.target.value;
@@ -218,13 +236,28 @@ function TopicsPage() {
     setFieldErrors({});
 
     try {
+      let mediaUrl = String(form.mediaUrl || '').trim();
+      if (mediaFile) {
+        const uploaded = await uploadAdminTopicMedia({
+          mediaType: form.mediaType,
+          file: mediaFile
+        });
+        mediaUrl = uploaded.mediaUrl;
+      }
+
+      if (!mediaUrl) {
+        setFieldErrors({ mediaUrl: 'Please upload a media file.' });
+        setIsSubmitting(false);
+        return;
+      }
+
       if (editingTopic?.id) {
         const result = await updateAdminTopic({
           topicId: editingTopic.id,
           title: form.title,
           description: form.description,
           mediaType: form.mediaType,
-          mediaUrl: form.mediaUrl
+          mediaUrl
         });
         toast.success(result.message);
       } else {
@@ -232,7 +265,7 @@ function TopicsPage() {
           title: form.title,
           description: form.description,
           mediaType: form.mediaType,
-          mediaUrl: form.mediaUrl
+          mediaUrl
         });
         toast.success(result.message);
       }
@@ -316,6 +349,7 @@ function TopicsPage() {
                 <TableWrapper.Th>Media Preview</TableWrapper.Th>
                 <TableWrapper.Th>Description</TableWrapper.Th>
                 <TableWrapper.Th>Media Items</TableWrapper.Th>
+                <TableWrapper.Th>Lessons</TableWrapper.Th>
                 <TableWrapper.Th>Videos</TableWrapper.Th>
                 <TableWrapper.Th className="text-right">Action</TableWrapper.Th>
               </TableWrapper.Row>
@@ -342,6 +376,9 @@ function TopicsPage() {
                         </Badge>
                       ))}
                     </div>
+                  </TableWrapper.Td>
+                  <TableWrapper.Td>
+                    <Badge tone="neutral">{Number(topic.lessonsCount || 0)}</Badge>
                   </TableWrapper.Td>
                   <TableWrapper.Td>
                     <Badge tone="success">{topic.videosAdded}</Badge>
@@ -420,22 +457,14 @@ function TopicsPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">Media URL</label>
-            <Input
-              value={form.mediaUrl}
-              onChange={(event) => updateFormField('mediaUrl', event.target.value)}
-              placeholder="Paste image or video URL"
-            />
-            {fieldErrors.mediaUrl ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.mediaUrl}</p> : null}
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-ink-700">Upload placeholder</label>
+            <label className="mb-1 block text-sm font-medium text-ink-700">Upload Media</label>
             <Input
               type="file"
               accept="image/*,video/*"
+              onChange={(event) => updateMediaFile(event.target.files?.[0] || null)}
               className="h-auto p-2 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:text-brand-800"
             />
+            {fieldErrors.mediaUrl ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.mediaUrl}</p> : null}
           </div>
 
           <div>
@@ -454,7 +483,7 @@ function TopicsPage() {
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Media Preview</p>
               <MediaPreview
                 type={form.mediaType}
-                url={form.mediaUrl}
+                url={mediaPreviewUrl || form.mediaUrl}
                 className="h-48 w-full"
               />
             </div>

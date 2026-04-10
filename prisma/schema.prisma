@@ -111,6 +111,7 @@ model StudentUser {
   passwordOtps      StudentPasswordResetOtp[]
   contactReports    StudentContactReport[]
   lessonProgresses  StudentTopicLessonProgress[]
+  quizAttempts      StudentQuizAttempt[]
 
   @@index([accountStatus, createdAt(sort: Desc)])
 }
@@ -295,6 +296,7 @@ model Quiz {
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   questions  QuizQuestion[]
+  attempts   StudentQuizAttempt[]
 
   @@index([title])
   @@index([updatedAt(sort: Desc)])
@@ -314,6 +316,49 @@ model QuizQuestion {
   order           Int
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  attemptAnswers  StudentQuizAttemptAnswer[]
 
   @@index([quizId, order])
+}
+
+enum StudentQuizAttemptStatus {
+  COMPLETED
+}
+
+model StudentQuizAttempt {
+  id               String                   @id @default(cuid())
+  studentUserId    String
+  quizId           String
+  status           StudentQuizAttemptStatus @default(COMPLETED)
+  score            Int
+  totalQuestions   Int
+  correctAnswers   Int
+  incorrectAnswers Int
+  answeredQuestions Int
+  scorePercent     Int
+  submittedAt      DateTime                 @default(now())
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  studentUser      StudentUser              @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+  quiz             Quiz                     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers          StudentQuizAttemptAnswer[]
+
+  @@index([studentUserId, submittedAt(sort: Desc)])
+  @@index([quizId, submittedAt(sort: Desc)])
+}
+
+model StudentQuizAttemptAnswer {
+  id               String             @id @default(cuid())
+  attemptId        String
+  questionId       String
+  questionText     String
+  selectedOptionId String?
+  correctOptionId  String
+  isCorrect        Boolean
+  createdAt        DateTime           @default(now())
+  attempt          StudentQuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         QuizQuestion       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+  @@index([questionId])
 }

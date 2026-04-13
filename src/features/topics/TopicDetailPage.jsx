@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Card, EmptyState, Input, MediaPreview, Modal, Select, Textarea } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Input, MediaPreview, Modal, PageLoader, Select, Textarea } from '../../components/ui';
 import {
   createAdminTopicLesson,
   deleteAdminTopicLesson,
@@ -264,7 +264,7 @@ function TopicDetailPage({ topicId }) {
   };
 
   if (isLoading) {
-    return <Card className="p-5 text-sm text-ink-600">Loading topic details...</Card>;
+    return <PageLoader label="Loading topic details" />;
   }
 
   if (error) {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import AdminLayout from '../../src/layouts/AdminLayout';
 import { useAuthState } from '../../src/features/auth/useAuthState';
 import { logoutAdmin } from '../../src/services/authApi';
+import { PageLoader } from '../../src/components/ui';
 
 export default function ProtectedAdminLayout({ children }) {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function ProtectedAdminLayout({ children }) {
   }, [isAuthenticated, isReady, router]);
 
   if (!isReady || !isAuthenticated) {
-    return null;
+    return <PageLoader label="Checking session" />;
   }
 
   const handleLogout = async () => {

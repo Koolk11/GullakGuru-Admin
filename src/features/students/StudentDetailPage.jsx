@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Card, EmptyState } from '../../components/ui';
+import { Card, EmptyState, PageLoader } from '../../components/ui';
 import { fetchAdminStudentDetail } from '../../services/studentsApi';
 
 const formatDateTime = (isoDate) => {
@@ -64,7 +64,7 @@ function StudentDetailPage({ studentId }) {
   }, [student]);
 
   if (isLoading) {
-    return <Card className="p-5 text-sm text-ink-600">Loading student details...</Card>;
+    return <PageLoader label="Loading student details" />;
   }
 
   if (error) {

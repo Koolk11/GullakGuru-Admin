@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Textarea } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, PageLoader, Textarea } from '../../components/ui';
 import { teamPageData } from '../../data';
 import {
   createAdminTeamMember,
@@ -261,6 +261,10 @@ function TeamPageManager() {
     }
   };
 
+  if (isLoadingMembers) {
+    return <PageLoader label="Loading team members" />;
+  }
+
   return (
     <div>
       <PageHeader
@@ -322,9 +326,7 @@ function TeamPageManager() {
         </div>
       </Card>
 
-      {isLoadingMembers ? (
-        <Card className="p-5 text-sm text-ink-600">Loading team members...</Card>
-      ) : !sortedMembers.length ? (
+      {!sortedMembers.length ? (
         <EmptyState
           title="No team members yet"
           description="Add members with photos and descriptions to build a complete Team page."

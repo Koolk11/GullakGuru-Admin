@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Pagination, Select, TableWrapper } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, PageLoader, Pagination, Select, TableWrapper } from '../../components/ui';
 import { fetchAdminReports, updateAdminReportStatus } from '../../services/reportsApi';
 
 const PAGE_SIZE = 6;
@@ -194,6 +194,10 @@ function ReportsPage() {
 
   const activeFiltersText = useMemo(() => `${pagination.totalItems || 0} reports shown`, [pagination.totalItems]);
 
+  if (isLoading) {
+    return <PageLoader label="Loading reports" />;
+  }
+
   return (
     <div>
       <PageHeader
@@ -217,9 +221,7 @@ function ReportsPage() {
         <Card className="mb-4 border-red-200 bg-red-50/70 p-3 text-sm font-medium text-red-700">{error}</Card>
       ) : null}
 
-      {isLoading ? (
-        <Card className="p-5 text-sm text-ink-600">Loading reports...</Card>
-      ) : !hasReports ? (
+      {!hasReports ? (
         <EmptyState
           title="No support queries"
           description="Incoming contact queries will appear here once users submit them."

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { BrandIcon, Button, Card, Input } from '../../components/ui';
+import { BrandIcon, Button, Card, Input, PageLoader } from '../../components/ui';
 import { useAuthState } from './useAuthState';
 import { verifyOtpSchema } from '../../schemas/authSchemas';
 import { forgotPassword, verifyOtp } from '../../services/authApi';
@@ -54,7 +54,11 @@ function OtpVerificationPage() {
   }, [email, isAuthenticated, isReady, router]);
 
   if (!isReady || isAuthenticated || !email) {
-    return null;
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-brand-100 via-surface-page to-surface-page p-4">
+        <PageLoader label="Checking verification flow" />
+      </div>
+    );
   }
 
   const onSubmit = async (values) => {

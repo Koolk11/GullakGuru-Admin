@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { BrandIcon, Button, Card, Input } from '../../components/ui';
+import { BrandIcon, Button, Card, Input, PageLoader } from '../../components/ui';
 import { useAuthState } from './useAuthState';
 import { forgotSchema } from '../../schemas/authSchemas';
 import { forgotPassword } from '../../services/authApi';
@@ -42,7 +42,11 @@ function ForgotPasswordPage() {
   }, [isAuthenticated, isReady, router]);
 
   if (!isReady || isAuthenticated) {
-    return null;
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-brand-100 via-surface-page to-surface-page p-4">
+        <PageLoader label="Checking session" />
+      </div>
+    );
   }
 
   const onSubmit = async (values) => {

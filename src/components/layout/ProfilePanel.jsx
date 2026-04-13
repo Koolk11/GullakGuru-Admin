@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import toast from 'react-hot-toast';
-import { Button, Input } from '../ui';
+import { Button, Input, PageLoader } from '../ui';
 import { changePasswordSchema, profileSchema } from '../../schemas/authSchemas';
 import {
   changeAdminPassword,
@@ -185,6 +185,10 @@ function ProfilePanel() {
       toast.error(error.message || 'Unable to change password. Please try again.');
     }
   });
+
+  if (isLoadingProfile) {
+    return <PageLoader label="Loading profile" />;
+  }
 
   return (
     <section className="panel-surface p-4 sm:p-5">

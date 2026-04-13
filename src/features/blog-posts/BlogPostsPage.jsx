@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Textarea } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, PageLoader, Select, Textarea } from '../../components/ui';
 import {
   createAdminBlogPost,
   deleteAdminBlogPost,
@@ -262,6 +262,10 @@ function BlogPostsPage() {
     }
   };
 
+  if (isLoadingPosts) {
+    return <PageLoader label="Loading blog posts" />;
+  }
+
   return (
     <div>
       <PageHeader
@@ -301,9 +305,7 @@ function BlogPostsPage() {
         </div>
       </Card>
 
-      {isLoadingPosts ? (
-        <Card className="p-5 text-sm text-ink-600">Loading blog posts...</Card>
-      ) : !filteredPosts.length ? (
+      {!filteredPosts.length ? (
         <EmptyState
           title="No blog posts found"
           description="Create a new post to publish student-friendly announcements, guides, and updates."

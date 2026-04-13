@@ -7,6 +7,7 @@ import {
   Card,
   EmptyState,
   Input,
+  PageLoader,
   Pagination,
   PageHeader,
   TableWrapper
@@ -228,6 +229,10 @@ function StudentsPage() {
     return `${pagination.totalItems || 0} ${label.toLowerCase()} students shown`;
   }, [pagination.totalItems, verificationFilter]);
 
+  if (isLoading) {
+    return <PageLoader label="Loading students" />;
+  }
+
   return (
     <div>
       <PageHeader
@@ -270,9 +275,7 @@ function StudentsPage() {
         <Card className="mb-4 border-red-200 bg-red-50/70 p-3 text-sm font-medium text-red-700">{error}</Card>
       ) : null}
 
-      {isLoading ? (
-        <Card className="p-5 text-sm text-ink-600">Loading students...</Card>
-      ) : !hasStudents ? (
+      {!hasStudents ? (
         <EmptyState
           title="No students found"
           description="Try changing search text or verification filter to find matching students."

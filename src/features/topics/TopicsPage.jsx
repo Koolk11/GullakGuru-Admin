@@ -14,6 +14,7 @@ import {
   Modal,
   Pagination,
   PageHeader,
+  PageLoader,
   Select,
   TableWrapper,
   Textarea
@@ -305,6 +306,10 @@ function TopicsPage() {
     }
   };
 
+  if (isLoading) {
+    return <PageLoader label="Loading topics" />;
+  }
+
   return (
     <div>
       <PageHeader
@@ -331,9 +336,7 @@ function TopicsPage() {
 
       {error ? <Card className="mb-4 border-red-200 bg-red-50/70 p-3 text-sm font-medium text-red-700">{error}</Card> : null}
 
-      {isLoading ? (
-        <Card className="p-5 text-sm text-ink-600">Loading topics...</Card>
-      ) : !topics.length ? (
+      {!topics.length ? (
         <EmptyState
           title="No topics available"
           description="Add your first topic with image/video media to start building curriculum content."

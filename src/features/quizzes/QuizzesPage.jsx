@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Card, EmptyState, Modal, PageHeader, Pagination } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Modal, PageHeader, PageLoader, Pagination } from '../../components/ui';
 import {
   deleteAdminQuiz,
   downloadAdminQuizCsvTemplate,
@@ -148,6 +148,10 @@ function QuizzesPage() {
     }
   };
 
+  if (isLoading) {
+    return <PageLoader label="Loading quizzes" />;
+  }
+
   return (
     <div>
       <PageHeader
@@ -160,11 +164,7 @@ function QuizzesPage() {
         }}
       />
 
-      {isLoading ? (
-        <Card>
-          <p className="text-sm text-ink-500">Loading quizzes...</p>
-        </Card>
-      ) : loadError ? (
+      {loadError ? (
         <Card>
           <div className="space-y-2">
             <p className="text-sm font-semibold text-red-700">Failed to load quizzes</p>
@@ -318,7 +318,7 @@ function QuizzesPage() {
             >
               Cancel
             </Button>
-            <Button type="button" className="w-32 justify-center" onClick={handleImportCsv} disabled={!selectedCsvFile || isImporting}>
+            <Button type="button" className="min-w-36 justify-center whitespace-nowrap" onClick={handleImportCsv} disabled={!selectedCsvFile || isImporting}>
               {isImporting ? 'Importing...' : 'Import Quizzes'}
             </Button>
           </div>

@@ -112,8 +112,43 @@ model StudentUser {
   contactReports    StudentContactReport[]
   lessonProgresses  StudentTopicLessonProgress[]
   quizAttempts      StudentQuizAttempt[]
+  notificationSubscriptions StudentNotificationSubscription[]
+  notifications    StudentNotification[]
 
   @@index([accountStatus, createdAt(sort: Desc)])
+}
+
+model StudentNotificationSubscription {
+  id            String      @id @default(cuid())
+  studentUserId String
+  studentUser   StudentUser @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+  fcmToken      String
+  deviceId      String?
+  userAgent     String?
+  isActive      Boolean     @default(true)
+  lastSeenAt    DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([studentUserId, fcmToken])
+  @@index([studentUserId, isActive, updatedAt(sort: Desc)])
+}
+
+model StudentNotification {
+  id            String      @id @default(cuid())
+  studentUserId String
+  studentUser   StudentUser @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+  type          String      @default("GENERAL")
+  title         String
+  message       String
+  route         String?
+  isRead        Boolean     @default(false)
+  readAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([studentUserId, createdAt(sort: Desc)])
+  @@index([studentUserId, isRead, createdAt(sort: Desc)])
 }
 
 model StudentContactReport {

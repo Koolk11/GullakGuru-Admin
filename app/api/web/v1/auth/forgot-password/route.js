@@ -18,12 +18,29 @@ export async function POST(request) {
 
     const result = await createStudentPasswordResetOtp({ email });
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: result.status || 400 });
+      return NextResponse.json(
+        {
+          ok: false,
+          response: false,
+          error: result.error
+        },
+        { status: result.status || 400 }
+      );
     }
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      ...result,
+      response: true
+    });
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ error: 'Unable to send OTP right now. Please try again.' }, { status: 500 });
+    return NextResponse.json(
+      {
+        ok: false,
+        response: false,
+        error: 'Unable to send OTP right now. Please try again.'
+      },
+      { status: 500 }
+    );
   }
 }

@@ -186,11 +186,11 @@ export const createStudentPasswordResetOtp = async ({ email }) => {
     where: { email: normalizedEmail }
   });
 
-  // Return generic success for both existent and non-existent accounts.
   if (!student) {
     return {
-      ok: true,
-      message: 'If an account exists for this email, OTP has been sent.'
+      ok: false,
+      status: 404,
+      error: 'Email does not exist.'
     };
   }
 
@@ -222,7 +222,7 @@ export const createStudentPasswordResetOtp = async ({ email }) => {
 
   return {
     ok: true,
-    message: 'If an account exists for this email, OTP has been sent.',
+    message: 'OTP has been sent successfully.',
     devOtp: process.env.NODE_ENV === 'production' ? undefined : otp
   };
 };

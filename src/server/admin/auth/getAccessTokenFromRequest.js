@@ -11,5 +11,12 @@ export const getAccessTokenFromRequest = (request) => {
     .find((part) => part.startsWith('auth_session='));
 
   if (!tokenCookie) return '';
-  return decodeURIComponent(tokenCookie.split('=').slice(1).join('=') || '');
+  const rawToken = tokenCookie.split('=').slice(1).join('=') || '';
+
+  try {
+    return decodeURIComponent(rawToken);
+  } catch (_error) {
+    // Fallback to raw cookie value when token is already plain text or malformed-encoded.
+    return rawToken;
+  }
 };

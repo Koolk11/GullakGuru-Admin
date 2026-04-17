@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button } from '../ui';
 import { fetchAdminProfile } from '../../services/authApi';
 
-function TopHeader({ title, breadcrumb, onMenuClick, onLogout, onProfileClick }) {
+function TopHeader({ title, breadcrumb, onMenuClick, onProfileClick }) {
   const [profile, setProfile] = useState({
     fullName: 'Admin User',
     email: 'admin@gullakguru.com',
@@ -97,14 +96,6 @@ function TopHeader({ title, breadcrumb, onMenuClick, onLogout, onProfileClick })
               <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
             </div>
           </button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onLogout}
-            className="h-12 rounded-2xl border-brand-200 bg-gradient-to-r from-brand-50 to-brand-100/70 px-4 font-bold text-brand-800 shadow-sm hover:from-brand-100 hover:to-brand-100"
-          >
-            Logout
-          </Button>
         </div>
       </div>
     </header>

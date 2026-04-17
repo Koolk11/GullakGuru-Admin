@@ -36,14 +36,13 @@ function AdminLayout({ onLogout, children }) {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[18rem_1fr]">
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} onLogout={onLogout} />
 
       <main className="min-w-0 p-4 sm:p-6">
         <TopHeader
           title={currentTitle}
           breadcrumb={breadcrumb}
           onMenuClick={() => setIsSidebarOpen(true)}
-          onLogout={onLogout}
           onProfileClick={() => router.push('/settings')}
         />
         {children}

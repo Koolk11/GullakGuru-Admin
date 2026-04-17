@@ -87,7 +87,7 @@ const navItems = [
   }
 ];
 
-function Sidebar({ isOpen, onClose }) {
+function Sidebar({ isOpen, onClose, onLogout }) {
   return (
     <>
       <div
@@ -100,7 +100,7 @@ function Sidebar({ isOpen, onClose }) {
 
       <aside
         className={cn(
-          'fixed left-0 top-0 z-40 h-screen w-72 border-r border-slate-200 bg-gradient-to-b from-white via-surface-page to-brand-50/40 p-5 transition-transform md:sticky md:translate-x-0',
+          'admin-thin-scroll fixed left-0 top-0 z-40 flex h-screen w-72 flex-col overflow-y-auto border-r border-slate-200 bg-gradient-to-b from-white via-surface-page to-brand-50/40 p-5 transition-transform md:sticky md:translate-x-0',
           isOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -134,6 +134,17 @@ function Sidebar({ isOpen, onClose }) {
           <p className="mt-1 text-sm font-bold text-ink-900">Gullak Admin</p>
           <p className="mt-0.5 text-xs font-medium text-ink-500">Manage everything from one place</p>
         </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-brand-300 bg-gradient-to-r from-brand-600 via-brand-500 to-brand-600 px-4 font-extrabold text-white shadow-soft transition hover:-translate-y-0.5 hover:from-brand-700 hover:to-brand-600 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-brand-200"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+            <path d="M10 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7v-3h6V6h-6zm-1 4 1.4 1.4-2.6 2.6H15v2H7.8l2.6 2.6L9 17l-5-5z" />
+          </svg>
+          <span>Logout</span>
+        </button>
       </aside>
     </>
   );

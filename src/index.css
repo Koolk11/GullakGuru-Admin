@@ -15,6 +15,32 @@
     text-rendering: optimizeLegibility;
   }
 
+  html,
+  body,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #9eb5a8 #e9f0ec;
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: #e9f0ec;
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #2f9a62, #4ab57a);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #278a58, #3da86f);
+  }
+
   * {
     @apply border-slate-200;
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Card, PageHeader, PageLoader, StatCard } from '../../components/ui';
 import { fetchAdminDashboard } from '../../services/dashboardApi';
 
@@ -140,14 +141,12 @@ function DashboardPage() {
   const [period, setPeriod] = useState('monthly');
   const [dashboard, setDashboard] = useState(EMPTY_DASHBOARD);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     let isCancelled = false;
 
     const loadDashboard = async () => {
       setIsLoading(true);
-      setError('');
       try {
         const result = await fetchAdminDashboard();
         if (!isCancelled) {
@@ -159,7 +158,9 @@ function DashboardPage() {
       } catch (loadError) {
         if (!isCancelled) {
           setDashboard(EMPTY_DASHBOARD);
-          setError(loadError.message || 'Unable to load dashboard data.');
+          toast.error(loadError.message || 'Unable to load dashboard right now. Please try again.', {
+            id: 'dashboard-load-error'
+          });
         }
       } finally {
         if (!isCancelled) {
@@ -202,12 +203,6 @@ function DashboardPage() {
   return (
     <div>
       <PageHeader title="Dashboard" subtitle="Core growth metrics with a focused visual overview." />
-
-      {error ? (
-        <Card className="mb-4 border-red-200 bg-red-50/70 p-3 text-sm font-medium text-red-700">
-          {error}
-        </Card>
-      ) : null}
 
       <section className="mb-5 grid gap-4 sm:grid-cols-2">
         <StatCard

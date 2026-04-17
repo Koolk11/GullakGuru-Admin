@@ -112,72 +112,60 @@ export const getDashboardMetricsForAdmin = async () => {
   const yearWindowStart = yearStarts[0];
   const yearWindowEnd = addUtcYears(yearStarts[yearStarts.length - 1], 1);
 
-  const [
-    totalUsers,
-    totalTopics,
-    usersCreatedThisMonth,
-    usersCreatedPreviousMonth,
-    topicsCreatedThisWeek,
-    usersMonthlyTrend,
-    usersYearlyTrend,
-    topicsMonthlyTrend,
-    topicsYearlyTrend
-  ] = await Promise.all([
-    prisma.studentUser.count(),
-    prisma.topic.count(),
-    prisma.studentUser.count({
-      where: {
-        createdAt: {
-          gte: currentMonthStart,
-          lt: nextMonthStart
-        }
+  const totalUsers = await prisma.studentUser.count();
+  const totalTopics = await prisma.topic.count();
+  const usersCreatedThisMonth = await prisma.studentUser.count({
+    where: {
+      createdAt: {
+        gte: currentMonthStart,
+        lt: nextMonthStart
       }
-    }),
-    prisma.studentUser.count({
-      where: {
-        createdAt: {
-          gte: previousMonthStart,
-          lt: currentMonthStart
-        }
+    }
+  });
+  const usersCreatedPreviousMonth = await prisma.studentUser.count({
+    where: {
+      createdAt: {
+        gte: previousMonthStart,
+        lt: currentMonthStart
       }
-    }),
-    prisma.topic.count({
-      where: {
-        createdAt: {
-          gte: currentWeekStart,
-          lte: now
-        }
+    }
+  });
+  const topicsCreatedThisWeek = await prisma.topic.count({
+    where: {
+      createdAt: {
+        gte: currentWeekStart,
+        lte: now
       }
-    }),
-    buildCumulativeTrend({
-      entity: 'users',
-      period: 'month',
-      bucketStarts: monthStarts,
-      windowStart: monthWindowStart,
-      windowEnd: monthWindowEnd
-    }),
-    buildCumulativeTrend({
-      entity: 'users',
-      period: 'year',
-      bucketStarts: yearStarts,
-      windowStart: yearWindowStart,
-      windowEnd: yearWindowEnd
-    }),
-    buildCumulativeTrend({
-      entity: 'topics',
-      period: 'month',
-      bucketStarts: monthStarts,
-      windowStart: monthWindowStart,
-      windowEnd: monthWindowEnd
-    }),
-    buildCumulativeTrend({
-      entity: 'topics',
-      period: 'year',
-      bucketStarts: yearStarts,
-      windowStart: yearWindowStart,
-      windowEnd: yearWindowEnd
-    })
-  ]);
+    }
+  });
+  const usersMonthlyTrend = await buildCumulativeTrend({
+    entity: 'users',
+    period: 'month',
+    bucketStarts: monthStarts,
+    windowStart: monthWindowStart,
+    windowEnd: monthWindowEnd
+  });
+  const usersYearlyTrend = await buildCumulativeTrend({
+    entity: 'users',
+    period: 'year',
+    bucketStarts: yearStarts,
+    windowStart: yearWindowStart,
+    windowEnd: yearWindowEnd
+  });
+  const topicsMonthlyTrend = await buildCumulativeTrend({
+    entity: 'topics',
+    period: 'month',
+    bucketStarts: monthStarts,
+    windowStart: monthWindowStart,
+    windowEnd: monthWindowEnd
+  });
+  const topicsYearlyTrend = await buildCumulativeTrend({
+    entity: 'topics',
+    period: 'year',
+    bucketStarts: yearStarts,
+    windowStart: yearWindowStart,
+    windowEnd: yearWindowEnd
+  });
 
   const usersGrowthPercentThisMonth =
     usersCreatedPreviousMonth > 0

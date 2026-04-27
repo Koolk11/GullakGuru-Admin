@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 const parseError = async (response) => {
   try {
@@ -34,6 +35,7 @@ export const fetchAdminStudents = async ({ q = '', status = '', page = 1, pageSi
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     throw new Error(await parseError(response));
   }
 
@@ -59,6 +61,7 @@ export const updateStudentVerification = async ({ studentId, status, reviewNote 
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     throw new Error(await parseError(response));
   }
 
@@ -83,6 +86,7 @@ export const updateStudentLifecycle = async ({ studentId, status }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     throw new Error(await parseError(response));
   }
 
@@ -108,6 +112,7 @@ export const fetchAdminStudentDetail = async ({ studentId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     throw new Error(await parseError(response));
   }
 

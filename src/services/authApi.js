@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 const parseError = async (response) => {
   try {
@@ -8,6 +9,14 @@ const parseError = async (response) => {
     return 'Request failed. Please try again.';
   }
 };
+
+const createApiError = (message, status) => {
+  const error = new Error(message);
+  error.status = Number(status) || 0;
+  return error;
+};
+
+export const isUnauthorizedApiError = (error) => Number(error?.status) === 401;
 
 const getStoredAccessToken = () => {
   if (typeof window === 'undefined') return '';
@@ -31,7 +40,8 @@ const postJson = async (url, payload) => {
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    handleUnauthorizedResponse(response);
+    throw createApiError(await parseError(response), response.status);
   }
 
   return response.json();
@@ -93,7 +103,8 @@ export const fetchAdminProfile = async () => {
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    handleUnauthorizedResponse(response);
+    throw createApiError(await parseError(response), response.status);
   }
 
   const body = await response.json();
@@ -115,7 +126,8 @@ export const updateAdminProfile = async (payload) => {
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    handleUnauthorizedResponse(response);
+    throw createApiError(await parseError(response), response.status);
   }
 
   const body = await response.json();
@@ -147,7 +159,8 @@ export const uploadAdminProfileImage = async (file) => {
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    handleUnauthorizedResponse(response);
+    throw createApiError(await parseError(response), response.status);
   }
 
   const body = await response.json();

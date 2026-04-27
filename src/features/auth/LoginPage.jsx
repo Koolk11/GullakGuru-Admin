@@ -30,6 +30,7 @@ function LoginPage() {
   const resetSuccess = searchParams.get('resetSuccess') === '1';
   const resetEmail = searchParams.get('email') || '';
   const logoutSuccess = searchParams.get('logout') === '1';
+  const sessionExpired = searchParams.get('session') === 'expired';
 
   useEffect(() => {
     if (isReady && isAuthenticated) {
@@ -50,6 +51,13 @@ function LoginPage() {
       id: 'logout-success'
     });
   }, [logoutSuccess]);
+
+  useEffect(() => {
+    if (!sessionExpired) return;
+    toast.error('Session expired. Please login again.', {
+      id: 'session-expired'
+    });
+  }, [sessionExpired]);
 
   if (!isReady || isAuthenticated) {
     return (

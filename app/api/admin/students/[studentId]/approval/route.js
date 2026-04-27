@@ -3,7 +3,7 @@ import { getAdminProfileBySessionToken } from '../../../../../../src/server/admi
 import { getAccessTokenFromRequest } from '../../../../../../src/server/admin/auth/getAccessTokenFromRequest';
 import { reviewStudentAccount } from '../../../../../../src/server/web/auth/service';
 
-export async function PATCH(request, { params }) {
+export async function PATCH(request, context) {
   try {
     const sessionToken = getAccessTokenFromRequest(request);
     const admin = await getAdminProfileBySessionToken(sessionToken);
@@ -11,7 +11,8 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: admin.error || 'Unauthorized access. Please login again.' }, { status: 401 });
     }
 
-    const studentId = String(params?.studentId || '').trim();
+    const resolvedParams = await context.params;
+    const studentId = String(resolvedParams?.studentId || '').trim();
     if (!studentId) {
       return NextResponse.json({ error: 'Student id is required.' }, { status: 400 });
     }

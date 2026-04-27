@@ -1,19 +1,28 @@
 import { NextResponse } from 'next/server';
 
-const DEFAULT_ALLOWED_ORIGINS = ['*'];
+const DEFAULT_DEV_ALLOWED_ORIGINS = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173'
+];
 
 const normalizeOrigin = (value) => String(value || '').trim().replace(/\/+$/, '');
 
 const getAllowedOrigins = () => {
   const raw = process.env.WEB_CORS_ORIGINS;
-  if (!raw) return DEFAULT_ALLOWED_ORIGINS;
+  if (!raw) {
+    return process.env.NODE_ENV === 'production' ? [] : DEFAULT_DEV_ALLOWED_ORIGINS;
+  }
 
   const origins = raw
     .split(',')
     .map((part) => normalizeOrigin(part))
     .filter(Boolean);
 
-  return origins.length ? origins : DEFAULT_ALLOWED_ORIGINS;
+  return origins;
 };
 
 const buildCorsHeaders = (allowOrigin) => {
@@ -45,7 +54,11 @@ export function middleware(request) {
   }
 
   if (request.method === 'OPTIONS') {
-    const preflightHeaders = buildCorsHeaders(allowedOrigin || requestOrigin || '*');
+    if (requestOrigin && !allowedOrigin) {
+      return NextResponse.json({ error: 'CORS origin is not allowed.' }, { status: 403 });
+    }
+
+    const preflightHeaders = buildCorsHeaders(allowedOrigin || requestOrigin || 'null');
     const requestedHeaders = request.headers.get('access-control-request-headers');
     if (requestedHeaders) {
       preflightHeaders.set('Access-Control-Allow-Headers', requestedHeaders);

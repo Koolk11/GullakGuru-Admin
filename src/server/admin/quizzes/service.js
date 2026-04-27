@@ -17,7 +17,10 @@ export const QUIZ_CSV_COLUMNS = [
 
 const CSV_TEMPLATE_ROWS = [
   '"Fractions Quick Check","Fractions","Easy","Middle School","What is 1/2 + 1/4?","1/4","2/3","3/4","1","C","1/2 + 1/4 = 3/4"',
-  '"Fractions Quick Check","Fractions","Easy","Middle School","What fraction is shaded if 2 out of 5 parts are colored?","2/5","3/5","1/5","5/2","A","2 out of 5 parts means 2/5."'
+  '"Fractions Quick Check","Fractions","Easy","Middle School","What fraction is shaded if 2 out of 5 parts are colored?","2/5","3/5","1/5","5/2","A","2 out of 5 parts means 2/5."',
+  '"Fractions Quick Check","Fractions","Easy","Middle School","Which fraction is equal to 1/2?","2/4","3/4","4/5","5/6","A","2/4 reduces to 1/2."',
+  '"Fractions Quick Check","Fractions","Easy","Middle School","What is 3/4 - 1/4?","1/4","1/2","2/3","3/4","B","3/4 minus 1/4 equals 2/4, which is 1/2."',
+  '"Fractions Quick Check","Fractions","Easy","Middle School","What is 1/3 + 1/3?","1/3","1/2","2/3","3/3","C","Add same denominators: 1/3 + 1/3 = 2/3."'
 ];
 
 const formatDate = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : '');
@@ -223,9 +226,21 @@ const validateAndGroupRows = (rawText) => {
     return { ok: false, csvErrors };
   }
 
+  const groupedQuizzes = Array.from(grouped.values());
+  const invalidQuestionCountErrors = groupedQuizzes
+    .filter((quizGroup) => quizGroup.questions.length > 5)
+    .map(
+      (quizGroup) =>
+        `Quiz "${quizGroup.title}" (${quizGroup.topic}, ${normalizeDifficultyLabel(quizGroup.difficultyEnum)}, ${normalizeLevelLabel(quizGroup.levelEnum)}) can contain maximum 5 questions, found ${quizGroup.questions.length}.`
+    );
+
+  if (invalidQuestionCountErrors.length) {
+    return { ok: false, csvErrors: invalidQuestionCountErrors };
+  }
+
   return {
     ok: true,
-    groupedQuizzes: Array.from(grouped.values())
+    groupedQuizzes
   };
 };
 

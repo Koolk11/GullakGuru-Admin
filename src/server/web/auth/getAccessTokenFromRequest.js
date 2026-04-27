@@ -11,5 +11,10 @@ export const getStudentAccessTokenFromRequest = (request) => {
     .find((part) => part.startsWith('student_auth_session='));
 
   if (!tokenCookie) return '';
-  return decodeURIComponent(tokenCookie.split('=').slice(1).join('=') || '');
+  const rawToken = tokenCookie.split('=').slice(1).join('=') || '';
+  try {
+    return decodeURIComponent(rawToken);
+  } catch (_error) {
+    return rawToken;
+  }
 };

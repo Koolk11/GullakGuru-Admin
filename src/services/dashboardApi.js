@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 const parseError = async (response) => {
   try {
@@ -35,6 +36,7 @@ export const fetchAdminDashboard = async () => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     throw new Error(await parseError(response));
   }
 

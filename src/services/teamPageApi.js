@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 class ApiError extends Error {
   constructor(message, fieldErrors = {}) {
@@ -42,6 +43,7 @@ export const fetchAdminTeamMembers = async () => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -62,6 +64,7 @@ export const fetchAdminTeamPageDraft = async () => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -87,6 +90,7 @@ export const saveAdminTeamPageDraft = async ({ heroTitle, heroDescription }) => 
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -108,6 +112,7 @@ export const publishAdminTeamPage = async () => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -137,6 +142,7 @@ export const createAdminTeamMember = async ({ name, role, bio, order, imageFile 
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -171,6 +177,7 @@ export const updateAdminTeamMember = async ({ memberId, name, role, bio, order, 
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -197,6 +204,7 @@ export const deleteAdminTeamMember = async ({ memberId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }

@@ -156,7 +156,7 @@ function QuizzesPage() {
     <div>
       <PageHeader
         title="Quizzes Management"
-        subtitle="Bulk upload quizzes with a fixed CSV schema for faster and scalable question management."
+        subtitle="Bulk upload quizzes with a fixed CSV schema. Each quiz upload group can have 1 to 5 questions."
         actionLabel="Bulk Upload CSV"
         onAction={() => {
           resetImportState();
@@ -257,6 +257,9 @@ function QuizzesPage() {
           <div className="rounded-xl border border-slate-200 bg-surface-muted p-4">
             <p className="text-sm font-semibold text-ink-900">Required CSV columns (fixed order)</p>
             <p className="mt-1 text-xs text-ink-600">{csvSchemaColumns.join(', ')}</p>
+            <p className="mt-2 text-xs font-semibold text-amber-700">
+              Each quiz (same `quiz_title` + `topic` + `difficulty` + `level`) can have 1 to 5 rows/questions.
+            </p>
             <p className="mt-2 text-xs text-ink-500">
               `correct_answer` accepts A/B/C/D or exact option text. `difficulty` must be Easy/Medium/Hard, and `level`
               must be Elementary/Middle School/High School.

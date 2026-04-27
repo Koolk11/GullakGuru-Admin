@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 class ApiError extends Error {
   constructor(message, fieldErrors = {}) {
@@ -47,6 +48,7 @@ export const fetchAdminBlogPosts = async ({ q = '', page = 1, pageSize = 12 } = 
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -71,6 +73,7 @@ export const createAdminBlogPost = async ({ title, author, googleDocUrl, summary
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -99,6 +102,7 @@ export const updateAdminBlogPost = async ({ postId, title, author, googleDocUrl,
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -125,6 +129,7 @@ export const deleteAdminBlogPost = async ({ postId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -152,6 +157,7 @@ export const setAdminBlogPostPublishStatus = async ({ postId, status }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -178,6 +184,7 @@ export const getAdminBlogPostDoc = async ({ postId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }

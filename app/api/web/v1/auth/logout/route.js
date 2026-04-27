@@ -1,25 +1,10 @@
 import { NextResponse } from 'next/server';
 import { logoutStudentBySessionToken } from '../../../../../../src/server/web/auth/service';
-
-const getAccessTokenFromRequest = (request) => {
-  const authHeader = request.headers.get('authorization') || request.headers.get('Authorization') || '';
-  if (authHeader.toLowerCase().startsWith('bearer ')) {
-    return authHeader.slice(7).trim();
-  }
-
-  const cookieHeader = request.headers.get('cookie') || '';
-  const tokenCookie = cookieHeader
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith('student_auth_session='));
-
-  if (!tokenCookie) return '';
-  return decodeURIComponent(tokenCookie.split('=').slice(1).join('=') || '');
-};
+import { getStudentAccessTokenFromRequest } from '../../../../../../src/server/web/auth/getAccessTokenFromRequest';
 
 export async function POST(request) {
   try {
-    const sessionToken = getAccessTokenFromRequest(request);
+    const sessionToken = getStudentAccessTokenFromRequest(request);
     await logoutStudentBySessionToken(sessionToken);
 
     return NextResponse.json({

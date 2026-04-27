@@ -1,1 +1,2 @@
-export { POST, runtime } from '../contact/route';
+export { POST } from '../contact/route';
+export const runtime = 'nodejs';

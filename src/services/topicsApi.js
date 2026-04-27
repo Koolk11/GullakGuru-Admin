@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 class ApiError extends Error {
   constructor(message, fieldErrors = {}) {
@@ -47,6 +48,7 @@ export const fetchAdminTopics = async ({ q = '', page = 1, pageSize = 10 } = {})
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -70,6 +72,7 @@ export const createAdminTopic = async ({ title, description, mediaType, mediaUrl
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -100,6 +103,7 @@ export const uploadAdminTopicMedia = async ({ mediaType, file }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -128,6 +132,7 @@ export const updateAdminTopic = async ({ topicId, title, description, mediaType,
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -154,6 +159,7 @@ export const deleteAdminTopic = async ({ topicId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -179,6 +185,7 @@ export const fetchAdminTopicDetail = async ({ topicId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -205,6 +212,7 @@ export const fetchAdminTopicLessons = async ({ topicId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -232,6 +240,7 @@ export const createAdminTopicLesson = async ({ topicId, title, description, medi
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -267,6 +276,7 @@ export const updateAdminTopicLesson = async ({ topicId, lessonId, title, descrip
   );
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -300,6 +310,7 @@ export const deleteAdminTopicLesson = async ({ topicId, lessonId }) => {
   );
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }

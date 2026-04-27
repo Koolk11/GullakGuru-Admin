@@ -161,12 +161,24 @@ export const loginStudent = async (payload = {}) => {
 
   const sessionToken = generateSessionToken();
   const expiresAt = new Date(Date.now() + STUDENT_SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
-  await prisma.studentSession.create({
-    data: {
-      tokenHash: hashText(sessionToken),
-      expiresAt,
-      studentUserId: student.id
-    }
+  await prisma.$transaction(async (tx) => {
+    await tx.studentSession.updateMany({
+      where: {
+        studentUserId: student.id,
+        revokedAt: null
+      },
+      data: {
+        revokedAt: new Date()
+      }
+    });
+
+    await tx.studentSession.create({
+      data: {
+        tokenHash: hashText(sessionToken),
+        expiresAt,
+        studentUserId: student.id
+      }
+    });
   });
 
   return {
@@ -396,6 +408,18 @@ export const changeStudentPasswordBySessionToken = async (sessionToken, payload 
   await prisma.studentUser.update({
     where: { id: session.studentUserId },
     data: { passwordHash: nextPasswordHash }
+  });
+  await prisma.studentSession.updateMany({
+    where: {
+      studentUserId: session.studentUserId,
+      revokedAt: null,
+      id: {
+        not: session.id
+      }
+    },
+    data: {
+      revokedAt: new Date()
+    }
   });
 
   return {

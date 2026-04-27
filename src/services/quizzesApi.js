@@ -1,4 +1,5 @@
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
+import { handleUnauthorizedResponse } from './sessionGuard';
 
 class ApiError extends Error {
   constructor(message, fieldErrors = {}) {
@@ -44,6 +45,7 @@ export const fetchAdminQuizzes = async () => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -72,6 +74,7 @@ export const importAdminQuizzesCsv = async ({ file }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     const error = new ApiError(parsed.message, parsed.fieldErrors);
     error.csvErrors = parsed.csvErrors;
@@ -100,6 +103,7 @@ export const deleteAdminQuiz = async ({ quizId }) => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }
@@ -120,6 +124,7 @@ export const downloadAdminQuizCsvTemplate = async () => {
   });
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response);
     const parsed = await parseErrorBody(response);
     throw new ApiError(parsed.message, parsed.fieldErrors);
   }

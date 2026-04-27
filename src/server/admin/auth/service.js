@@ -36,6 +36,22 @@ const getActiveSession = (sessionToken) =>
     }
   });
 
+const revokeActiveAdminSessions = async (adminUserId, { exceptSessionId } = {}) => {
+  const safeAdminUserId = String(adminUserId || '').trim();
+  if (!safeAdminUserId) return;
+
+  await prisma.session.updateMany({
+    where: {
+      adminUserId: safeAdminUserId,
+      revokedAt: null,
+      ...(exceptSessionId ? { id: { not: String(exceptSessionId) } } : {})
+    },
+    data: {
+      revokedAt: new Date()
+    }
+  });
+};
+
 export const loginWithEmailPassword = async ({ email, password }) => {
   const normalizedEmail = normalizeEmail(email);
   const normalizedPassword = String(password || '');
@@ -61,12 +77,24 @@ export const loginWithEmailPassword = async ({ email, password }) => {
 
   const sessionToken = generateSessionToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
-  await prisma.session.create({
-    data: {
-      tokenHash: hashText(sessionToken),
-      expiresAt,
-      adminUserId: user.id
-    }
+  await prisma.$transaction(async (tx) => {
+    await tx.session.updateMany({
+      where: {
+        adminUserId: user.id,
+        revokedAt: null
+      },
+      data: {
+        revokedAt: new Date()
+      }
+    });
+
+    await tx.session.create({
+      data: {
+        tokenHash: hashText(sessionToken),
+        expiresAt,
+        adminUserId: user.id
+      }
+    });
   });
 
   return {
@@ -177,16 +205,31 @@ export const resetPasswordWithOtp = async ({ email, otp, newPassword }) => {
 
   const nextPasswordHash = await hashPassword(String(newPassword || ''));
 
-  await prisma.$transaction([
-    prisma.adminUser.update({
+  const updatedAdmin = await prisma.$transaction(async (tx) => {
+    const nextAdmin = await tx.adminUser.update({
       where: { email: normalizedEmail },
       data: { passwordHash: nextPasswordHash }
-    }),
-    prisma.passwordResetOtp.update({
+    });
+    await tx.passwordResetOtp.update({
       where: { id: record.id },
       data: { usedAt: new Date() }
-    })
-  ]);
+    });
+    await tx.session.updateMany({
+      where: {
+        adminUserId: nextAdmin.id,
+        revokedAt: null
+      },
+      data: {
+        revokedAt: new Date()
+      }
+    });
+
+    return nextAdmin;
+  });
+
+  if (!updatedAdmin?.id) {
+    return { ok: false, error: 'Unable to reset password right now. Please try again.' };
+  }
 
   return { ok: true, message: 'Password reset successful. Please sign in again.' };
 };
@@ -284,6 +327,7 @@ export const changeAdminPasswordBySessionToken = async (sessionToken, payload) =
     where: { id: session.adminUserId },
     data: { passwordHash: nextPasswordHash }
   });
+  await revokeActiveAdminSessions(session.adminUserId, { exceptSessionId: session.id });
 
   return {
     ok: true,

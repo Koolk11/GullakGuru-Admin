@@ -16,8 +16,21 @@ const initialMemberForm = {
   name: '',
   role: '',
   bio: '',
-  order: 1,
+  order: '',
   imageFile: null
+};
+
+const formatPublishedDate = (value) => {
+  const raw = String(value || '').trim();
+  if (!raw) return 'Not published yet';
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+
+  const day = String(parsed.getDate()).padStart(2, '0');
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const year = String(parsed.getFullYear());
+  return `${day}-${month}-${year}`;
 };
 
 const validateForm = ({ form, isEdit }) => {
@@ -25,7 +38,8 @@ const validateForm = ({ form, isEdit }) => {
   const name = String(form.name || '').trim();
   const role = String(form.role || '').trim();
   const bio = String(form.bio || '').trim();
-  const order = Number(form.order);
+  const orderValue = String(form.order || '').trim();
+  const order = Number(orderValue);
 
   if (!name) fieldErrors.name = 'Name is required.';
   else if (name.length < 2 || name.length > 60) fieldErrors.name = 'Name should be 2-60 characters.';
@@ -36,7 +50,7 @@ const validateForm = ({ form, isEdit }) => {
   if (!bio) fieldErrors.bio = 'Description is required.';
   else if (bio.length < 10 || bio.length > 500) fieldErrors.bio = 'Description should be 10-500 characters.';
 
-  if (!Number.isInteger(order) || order < 1 || order > 999) {
+  if (!/^\d+$/.test(orderValue) || !Number.isInteger(order) || order < 1 || order > 999) {
     fieldErrors.order = 'Display order must be a whole number between 1 and 999.';
   }
 
@@ -74,7 +88,7 @@ function TeamPageManager() {
   const teamSummary = useMemo(
     () => ({
       total: members.length,
-      lastPublished: publishedAt || 'Not published yet'
+      lastPublished: formatPublishedDate(publishedAt)
     }),
     [members.length, publishedAt]
   );
@@ -118,7 +132,7 @@ function TeamPageManager() {
   const openAddModal = () => {
     setEditingMember(null);
     setFieldErrors({});
-    setForm({ ...initialMemberForm, order: members.length + 1 });
+    setForm(initialMemberForm);
     setIsMemberModalOpen(true);
   };
 
@@ -129,7 +143,7 @@ function TeamPageManager() {
       name: member.name,
       role: member.role,
       bio: member.bio,
-      order: member.order,
+      order: String(member.order || ''),
       imageFile: null
     });
     setIsMemberModalOpen(true);
@@ -206,6 +220,11 @@ function TeamPageManager() {
       delete next[field];
       return next;
     });
+  };
+
+  const handleOrderChange = (value) => {
+    const digitsOnly = String(value || '').replace(/\D/g, '');
+    updateFormField('order', digitsOnly);
   };
 
   const confirmDelete = async () => {
@@ -304,7 +323,11 @@ function TeamPageManager() {
         <div className="space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-ink-700">Hero title</label>
-            <Input value={heroTitle} onChange={(event) => updateHeroField('heroTitle', event.target.value)} />
+            <Input
+              value={heroTitle}
+              onChange={(event) => updateHeroField('heroTitle', event.target.value)}
+              placeholder="Enter team page hero title"
+            />
             {heroFieldErrors.heroTitle ? <p className="mt-1 text-xs font-medium text-red-600">{heroFieldErrors.heroTitle}</p> : null}
           </div>
           <div>
@@ -313,6 +336,7 @@ function TeamPageManager() {
               rows={3}
               value={heroDescription}
               onChange={(event) => updateHeroField('heroDescription', event.target.value)}
+              placeholder="Write a short intro for the team page hero section"
             />
             {heroFieldErrors.heroDescription ? (
               <p className="mt-1 text-xs font-medium text-red-600">{heroFieldErrors.heroDescription}</p>
@@ -439,11 +463,12 @@ function TeamPageManager() {
           <div>
             <label className="mb-1 block text-sm font-medium text-ink-700">Display Order</label>
             <Input
-              type="number"
-              min={1}
-              max={999}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               value={form.order}
-              onChange={(event) => updateFormField('order', Number(event.target.value))}
+              onChange={(event) => handleOrderChange(event.target.value)}
+              placeholder="Display order (e.g. 1)"
             />
             {fieldErrors.order ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.order}</p> : null}
           </div>
@@ -452,8 +477,14 @@ function TeamPageManager() {
             <Button type="button" variant="ghost" onClick={closeMemberModal} disabled={isSubmittingMember}>
               Cancel
             </Button>
-            <Button type="submit" className="w-32" disabled={isSubmittingMember}>
-              {isSubmittingMember ? (editingMember ? 'Saving...' : 'Adding...') : editingMember ? 'Save Changes' : 'Add Member'}
+            <Button type="submit" className="min-w-36 whitespace-nowrap" disabled={isSubmittingMember}>
+              {isSubmittingMember
+                ? editingMember
+                  ? 'Saving...'
+                  : 'Adding...'
+                : editingMember
+                  ? 'Save Member'
+                  : 'Add Member'}
             </Button>
           </div>
         </form>
@@ -465,15 +496,28 @@ function TeamPageManager() {
         onClose={() => (isDeletingMember ? null : setMemberToDelete(null))}
         className="max-w-md"
       >
-        <p className="text-sm text-ink-600">
-          Delete <span className="font-semibold text-ink-900">{memberToDelete?.name}</span> from the Team page?
-        </p>
+        <div className="rounded-xl border border-red-100 bg-red-50/70 p-3">
+          <p className="text-sm text-ink-700">
+            Delete <span className="font-semibold text-ink-900">{memberToDelete?.name}</span> from the Team page?
+          </p>
+          <p className="mt-1 text-xs text-ink-500">This action cannot be undone.</p>
+        </div>
         <div className="mt-5 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => setMemberToDelete(null)} disabled={isDeletingMember}>
             Cancel
           </Button>
           <Button type="button" variant="danger" className="min-w-28" onClick={confirmDelete} disabled={isDeletingMember}>
-            {isDeletingMember ? 'Deleting...' : 'Delete Member'}
+            {isDeletingMember ? (
+              <span className="inline-flex items-center gap-2">
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="4" />
+                  <path d="M22 12a10 10 0 0 0-10-10" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                </svg>
+                Deleting...
+              </span>
+            ) : (
+              'Delete Member'
+            )}
           </Button>
         </div>
       </Modal>

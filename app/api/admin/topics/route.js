@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { getAdminProfileBySessionToken } from '../../../../src/server/admin/auth/service';
 import { getAccessTokenFromRequest } from '../../../../src/server/admin/auth/getAccessTokenFromRequest';
 import { createTopicForAdmin, listTopicsForAdmin } from '../../../../src/server/admin/topics/service';
+import { getOrSetTtlCache } from '../../../../src/server/shared/requestCache';
+
+const CACHE_TTL_MS = 20 * 1000;
 
 const ensureAdminAuth = async (request) => {
   const sessionToken = getAccessTokenFromRequest(request);
@@ -13,8 +16,11 @@ const ensureAdminAuth = async (request) => {
 };
 
 export async function GET(request) {
+  const routeStart = Date.now();
   try {
+    const authStart = Date.now();
     const auth = await ensureAdminAuth(request);
+    const authDurationMs = Date.now() - authStart;
     if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(request.url);
@@ -22,13 +28,25 @@ export async function GET(request) {
     const page = Number(searchParams.get('page') || '1');
     const pageSize = Number(searchParams.get('pageSize') || '10');
 
-    const result = await listTopicsForAdmin({
-      query: q,
-      page,
-      pageSize
+    const dataStart = Date.now();
+    const cacheKey = `admin:${auth.admin.id}:q:${q}:page:${page}:pageSize:${pageSize}`;
+    const { value: result, hit } = await getOrSetTtlCache({
+      namespace: 'admin-topics-list',
+      key: cacheKey,
+      ttlMs: CACHE_TTL_MS,
+      producer: () =>
+        listTopicsForAdmin({
+          query: q,
+          page,
+          pageSize
+        })
     });
+    const dataDurationMs = Date.now() - dataStart;
 
-    return NextResponse.json(result);
+    const response = NextResponse.json(result);
+    response.headers.set('Server-Timing', `auth;dur=${authDurationMs},data;dur=${dataDurationMs},total;dur=${Date.now() - routeStart}`);
+    response.headers.set('X-Admin-Cache', hit ? 'HIT' : 'MISS');
+    return response;
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: 'Unable to load topics right now. Please try again.' }, { status: 500 });

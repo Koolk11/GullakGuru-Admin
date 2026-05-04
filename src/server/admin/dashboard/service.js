@@ -2,6 +2,13 @@ import { prisma } from '../../../lib/prisma';
 
 const MONTH_BUCKETS = 8;
 const YEAR_BUCKETS = 6;
+const DASHBOARD_CACHE_TTL_MS = 30 * 1000;
+
+let dashboardCache = {
+  expiresAt: 0,
+  data: null,
+  pendingPromise: null
+};
 
 const monthFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -98,7 +105,7 @@ const buildCumulativeTrend = async ({ entity, period, bucketStarts, windowStart,
   return { labels, values };
 };
 
-export const getDashboardMetricsForAdmin = async () => {
+const computeDashboardMetricsForAdmin = async () => {
   const now = new Date();
   const currentMonthStart = startOfUtcMonth(now);
   const previousMonthStart = addUtcMonths(currentMonthStart, -1);
@@ -205,4 +212,31 @@ export const getDashboardMetricsForAdmin = async () => {
       }
     }
   };
+};
+
+export const getDashboardMetricsForAdmin = async () => {
+  const now = Date.now();
+  if (dashboardCache.data && dashboardCache.expiresAt > now) {
+    return { data: dashboardCache.data, cacheHit: true };
+  }
+
+  if (dashboardCache.pendingPromise) {
+    const sharedResult = await dashboardCache.pendingPromise;
+    return { data: sharedResult, cacheHit: true };
+  }
+
+  dashboardCache.pendingPromise = computeDashboardMetricsForAdmin();
+
+  try {
+    const freshData = await dashboardCache.pendingPromise;
+    dashboardCache = {
+      data: freshData,
+      expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS,
+      pendingPromise: null
+    };
+    return { data: freshData, cacheHit: false };
+  } catch (error) {
+    dashboardCache.pendingPromise = null;
+    throw error;
+  }
 };

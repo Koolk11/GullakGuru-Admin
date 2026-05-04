@@ -2,13 +2,18 @@ import { NextResponse } from 'next/server';
 import { getStudentProfileBySessionToken } from '../../../../../src/server/web/auth/service';
 import { getStudentAccessTokenFromRequest } from '../../../../../src/server/web/auth/getAccessTokenFromRequest';
 import { getStudentDashboardForWeb } from '../../../../../src/server/web/dashboard/service';
+import { getOrSetTtlCache } from '../../../../../src/server/shared/requestCache';
 
 export const runtime = 'nodejs';
+const CACHE_TTL_MS = 20 * 1000;
 
 export async function GET(request) {
+  const routeStart = Date.now();
   try {
+    const authStart = Date.now();
     const sessionToken = getStudentAccessTokenFromRequest(request);
     const auth = await getStudentProfileBySessionToken(sessionToken);
+    const authDurationMs = Date.now() - authStart;
 
     if (!auth.ok || !auth.student?.id) {
       return NextResponse.json(
@@ -17,15 +22,30 @@ export async function GET(request) {
       );
     }
 
-    const result = await getStudentDashboardForWeb({
-      studentId: auth.student.id
+    const dataStart = Date.now();
+    const cacheKey = `student:${auth.student.id}:dashboard`;
+    const { value: result, hit } = await getOrSetTtlCache({
+      namespace: 'web-dashboard',
+      key: cacheKey,
+      ttlMs: CACHE_TTL_MS,
+      producer: () =>
+        getStudentDashboardForWeb({
+          studentId: auth.student.id
+        })
     });
+    const dataDurationMs = Date.now() - dataStart;
 
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status || 400 });
     }
 
-    return NextResponse.json(result);
+    const response = NextResponse.json(result);
+    response.headers.set(
+      'Server-Timing',
+      `auth;dur=${authDurationMs},data;dur=${dataDurationMs},total;dur=${Date.now() - routeStart}`
+    );
+    response.headers.set('X-Web-Cache', hit ? 'HIT' : 'MISS');
+    return response;
   } catch (error) {
     console.error(error);
     return NextResponse.json(

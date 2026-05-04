@@ -4,9 +4,12 @@ import { getAccessTokenFromRequest } from '../../../../src/server/admin/auth/get
 import { getDashboardMetricsForAdmin } from '../../../../src/server/admin/dashboard/service';
 
 export async function GET(request) {
+  const routeStart = Date.now();
   try {
+    const authStart = Date.now();
     const sessionToken = getAccessTokenFromRequest(request);
     const admin = await getAdminProfileBySessionToken(sessionToken);
+    const authDurationMs = Date.now() - authStart;
     if (!admin.ok || !admin.user?.id) {
       return NextResponse.json(
         { error: admin.error || 'Unauthorized access. Please login again.' },
@@ -14,8 +17,18 @@ export async function GET(request) {
       );
     }
 
-    const result = await getDashboardMetricsForAdmin();
-    return NextResponse.json(result);
+    const metricsStart = Date.now();
+    const { data: result, cacheHit } = await getDashboardMetricsForAdmin();
+    const metricsDurationMs = Date.now() - metricsStart;
+    const totalDurationMs = Date.now() - routeStart;
+
+    const response = NextResponse.json(result);
+    response.headers.set(
+      'Server-Timing',
+      `auth;dur=${authDurationMs},metrics;dur=${metricsDurationMs},total;dur=${totalDurationMs}`
+    );
+    response.headers.set('X-Dashboard-Cache', cacheHit ? 'HIT' : 'MISS');
+    return response;
   } catch (error) {
     console.error(error);
     return NextResponse.json(

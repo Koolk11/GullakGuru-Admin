@@ -52,11 +52,11 @@ const buildYearStarts = (now, count) => {
   return Array.from({ length: count }, (_, index) => addUtcYears(currentYearStart, index - (count - 1)));
 };
 
-const queryGroupedEntityCounts = async ({ entity, period, start, end }) => {
+const queryGroupedEntityCounts = async ({ db, entity, period, start, end }) => {
   const dateTruncValue = period === 'year' ? 'year' : 'month';
 
   if (entity === 'users') {
-    return prisma.$queryRaw`
+    return db.$queryRaw`
       SELECT DATE_TRUNC(${dateTruncValue}, "createdAt") AS bucket, COUNT(*)::int AS count
       FROM "StudentUser"
       WHERE "createdAt" >= ${start} AND "createdAt" < ${end}
@@ -65,7 +65,7 @@ const queryGroupedEntityCounts = async ({ entity, period, start, end }) => {
     `;
   }
 
-  return prisma.$queryRaw`
+  return db.$queryRaw`
     SELECT DATE_TRUNC(${dateTruncValue}, "createdAt") AS bucket, COUNT(*)::int AS count
     FROM "Topic"
     WHERE "createdAt" >= ${start} AND "createdAt" < ${end}
@@ -74,13 +74,14 @@ const queryGroupedEntityCounts = async ({ entity, period, start, end }) => {
   `;
 };
 
-const buildCumulativeTrend = async ({ entity, period, bucketStarts, windowStart, windowEnd }) => {
+const buildCumulativeTrend = async ({ db, entity, period, bucketStarts, windowStart, windowEnd }) => {
   const baselineCount =
     entity === 'users'
-      ? await prisma.studentUser.count({ where: { createdAt: { lt: windowStart } } })
-      : await prisma.topic.count({ where: { createdAt: { lt: windowStart } } });
+      ? await db.studentUser.count({ where: { createdAt: { lt: windowStart } } })
+      : await db.topic.count({ where: { createdAt: { lt: windowStart } } });
 
   const rows = await queryGroupedEntityCounts({
+    db,
     entity,
     period,
     start: windowStart,
@@ -112,6 +113,9 @@ const computeDashboardMetricsWithRetry = async () => {
   try {
     return await computeDashboardMetricsForAdmin();
   } catch (firstError) {
+    if (firstError?.code === 'P2037') {
+      throw firstError;
+    }
     await wait(DASHBOARD_RETRY_DELAY_MS);
     return computeDashboardMetricsForAdmin().catch(() => {
       throw firstError;
@@ -133,7 +137,7 @@ const computeDashboardMetricsForAdmin = async () => {
   const yearWindowStart = yearStarts[0];
   const yearWindowEnd = addUtcYears(yearStarts[yearStarts.length - 1], 1);
 
-  const [
+  const {
     totalUsers,
     totalTopics,
     usersCreatedThisMonth,
@@ -143,62 +147,78 @@ const computeDashboardMetricsForAdmin = async () => {
     usersYearlyTrend,
     topicsMonthlyTrend,
     topicsYearlyTrend
-  ] = await Promise.all([
-    prisma.studentUser.count(),
-    prisma.topic.count(),
-    prisma.studentUser.count({
+  } = await prisma.$transaction(async (db) => {
+    const totalUsers = await db.studentUser.count();
+    const totalTopics = await db.topic.count();
+    const usersCreatedThisMonth = await db.studentUser.count({
       where: {
         createdAt: {
           gte: currentMonthStart,
           lt: nextMonthStart
         }
       }
-    }),
-    prisma.studentUser.count({
+    });
+    const usersCreatedPreviousMonth = await db.studentUser.count({
       where: {
         createdAt: {
           gte: previousMonthStart,
           lt: currentMonthStart
         }
       }
-    }),
-    prisma.topic.count({
+    });
+    const topicsCreatedThisWeek = await db.topic.count({
       where: {
         createdAt: {
           gte: currentWeekStart,
           lte: now
         }
       }
-    }),
-    buildCumulativeTrend({
+    });
+    const usersMonthlyTrend = await buildCumulativeTrend({
+      db,
       entity: 'users',
       period: 'month',
       bucketStarts: monthStarts,
       windowStart: monthWindowStart,
       windowEnd: monthWindowEnd
-    }),
-    buildCumulativeTrend({
+    });
+    const usersYearlyTrend = await buildCumulativeTrend({
+      db,
       entity: 'users',
       period: 'year',
       bucketStarts: yearStarts,
       windowStart: yearWindowStart,
       windowEnd: yearWindowEnd
-    }),
-    buildCumulativeTrend({
+    });
+    const topicsMonthlyTrend = await buildCumulativeTrend({
+      db,
       entity: 'topics',
       period: 'month',
       bucketStarts: monthStarts,
       windowStart: monthWindowStart,
       windowEnd: monthWindowEnd
-    }),
-    buildCumulativeTrend({
+    });
+    const topicsYearlyTrend = await buildCumulativeTrend({
+      db,
       entity: 'topics',
       period: 'year',
       bucketStarts: yearStarts,
       windowStart: yearWindowStart,
       windowEnd: yearWindowEnd
-    })
-  ]);
+    });
+
+    return {
+      totalUsers,
+      totalTopics,
+      usersCreatedThisMonth,
+      usersCreatedPreviousMonth,
+      topicsCreatedThisWeek,
+      usersMonthlyTrend,
+      usersYearlyTrend,
+      topicsMonthlyTrend,
+      topicsYearlyTrend
+    };
+  });
 
   const usersGrowthPercentThisMonth =
     usersCreatedPreviousMonth > 0

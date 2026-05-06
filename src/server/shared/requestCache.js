@@ -14,13 +14,28 @@ const getCacheMap = (namespace) => {
   return store.get(namespace);
 };
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const runProducerWithRetry = async (producer) => {
+  try {
+    return await producer();
+  } catch (firstError) {
+    // First-hit API calls can fail transiently (cold DB/network hiccups).
+    // Retry once with a short backoff before surfacing the error.
+    await wait(150);
+    return producer().catch(() => {
+      throw firstError;
+    });
+  }
+};
+
 export const getOrSetTtlCache = async ({ namespace, key, ttlMs, producer }) => {
   const safeNamespace = String(namespace || '').trim();
   const safeKey = String(key || '').trim();
   const safeTtlMs = Number.isFinite(Number(ttlMs)) ? Math.max(0, Number(ttlMs)) : 0;
 
   if (!safeNamespace || !safeKey || safeTtlMs <= 0 || typeof producer !== 'function') {
-    const value = await producer();
+    const value = await runProducerWithRetry(producer);
     return { value, hit: false };
   }
 
@@ -37,7 +52,7 @@ export const getOrSetTtlCache = async ({ namespace, key, ttlMs, producer }) => {
     return { value: sharedValue, hit: true };
   }
 
-  const pendingPromise = Promise.resolve().then(producer);
+  const pendingPromise = runProducerWithRetry(producer);
   cache.set(safeKey, {
     value: current?.value || null,
     expiresAt: current?.expiresAt || 0,

@@ -10,6 +10,26 @@ const parseError = async (response) => {
   }
 };
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const fetchDashboardWithRetry = async () => {
+  const doFetch = () =>
+    fetch('/api/admin/dashboard', {
+      method: 'GET',
+      headers: {
+        ...getAuthHeaders()
+      }
+    });
+
+  const firstResponse = await doFetch();
+  if (firstResponse.ok || Number(firstResponse.status) < 500) {
+    return firstResponse;
+  }
+
+  await wait(150);
+  return doFetch();
+};
+
 const getStoredAccessToken = () => {
   if (typeof window === 'undefined') return '';
   return localStorage.getItem(AUTH_TOKEN_KEY) || '';
@@ -28,12 +48,7 @@ const normalizeTrend = (trend) => ({
 });
 
 export const fetchAdminDashboard = async () => {
-  const response = await fetch('/api/admin/dashboard', {
-    method: 'GET',
-    headers: {
-      ...getAuthHeaders()
-    }
-  });
+  const response = await fetchDashboardWithRetry();
 
   if (!response.ok) {
     handleUnauthorizedResponse(response);

@@ -31,8 +31,37 @@ const getActiveSession = (sessionToken) =>
       revokedAt: null,
       expiresAt: { gt: new Date() }
     },
-    include: {
-      adminUser: true
+    select: {
+      id: true,
+      adminUserId: true,
+      adminUser: {
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          profileImageUrl: true,
+          isActive: true
+        }
+      }
+    }
+  });
+
+const getActiveSessionWithPasswordHash = (sessionToken) =>
+  prisma.session.findFirst({
+    where: {
+      tokenHash: hashText(String(sessionToken || '')),
+      revokedAt: null,
+      expiresAt: { gt: new Date() }
+    },
+    select: {
+      id: true,
+      adminUserId: true,
+      adminUser: {
+        select: {
+          passwordHash: true,
+          isActive: true
+        }
+      }
     }
   });
 
@@ -304,7 +333,7 @@ export const updateAdminProfileBySessionToken = async (sessionToken, payload) =>
 };
 
 export const changeAdminPasswordBySessionToken = async (sessionToken, payload) => {
-  const session = await getActiveSession(sessionToken);
+  const session = await getActiveSessionWithPasswordHash(sessionToken);
   if (!session || !session.adminUser?.isActive) {
     return { ok: false, status: 401, error: 'Unauthorized access. Please login again.' };
   }

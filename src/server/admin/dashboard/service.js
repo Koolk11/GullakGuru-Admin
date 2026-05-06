@@ -3,6 +3,7 @@ import { prisma } from '../../../lib/prisma';
 const MONTH_BUCKETS = 8;
 const YEAR_BUCKETS = 6;
 const DASHBOARD_CACHE_TTL_MS = 30 * 1000;
+const DASHBOARD_RETRY_DELAY_MS = 150;
 
 let dashboardCache = {
   expiresAt: 0,
@@ -103,6 +104,19 @@ const buildCumulativeTrend = async ({ entity, period, bucketStarts, windowStart,
   });
 
   return { labels, values };
+};
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const computeDashboardMetricsWithRetry = async () => {
+  try {
+    return await computeDashboardMetricsForAdmin();
+  } catch (firstError) {
+    await wait(DASHBOARD_RETRY_DELAY_MS);
+    return computeDashboardMetricsForAdmin().catch(() => {
+      throw firstError;
+    });
+  }
 };
 
 const computeDashboardMetricsForAdmin = async () => {
@@ -225,7 +239,7 @@ export const getDashboardMetricsForAdmin = async () => {
     return { data: sharedResult, cacheHit: true };
   }
 
-  dashboardCache.pendingPromise = computeDashboardMetricsForAdmin();
+  dashboardCache.pendingPromise = computeDashboardMetricsWithRetry();
 
   try {
     const freshData = await dashboardCache.pendingPromise;
@@ -237,6 +251,10 @@ export const getDashboardMetricsForAdmin = async () => {
     return { data: freshData, cacheHit: false };
   } catch (error) {
     dashboardCache.pendingPromise = null;
+    if (dashboardCache.data) {
+      // Prefer stale dashboard data over a hard failure on transient backend issues.
+      return { data: dashboardCache.data, cacheHit: true };
+    }
     throw error;
   }
 };

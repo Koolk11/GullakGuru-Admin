@@ -24,8 +24,49 @@ const getActiveStudentSession = (sessionToken) =>
       revokedAt: null,
       expiresAt: { gt: new Date() }
     },
-    include: {
-      studentUser: true
+    select: {
+      id: true,
+      studentUserId: true,
+      studentUser: {
+        select: {
+          id: true,
+          profileImageUrl: true,
+          firstName: true,
+          lastName: true,
+          grade: true,
+          email: true,
+          phone: true,
+          address: true,
+          gender: true,
+          city: true,
+          state: true,
+          accountStatus: true,
+          lifecycleStatus: true,
+          reviewedAt: true,
+          reviewedByAdminId: true,
+          reviewNote: true,
+          createdAt: true,
+          updatedAt: true
+        }
+      }
+    }
+  });
+
+const getActiveStudentSessionWithPasswordHash = (sessionToken) =>
+  prisma.studentSession.findFirst({
+    where: {
+      tokenHash: hashText(String(sessionToken || '')),
+      revokedAt: null,
+      expiresAt: { gt: new Date() }
+    },
+    select: {
+      id: true,
+      studentUserId: true,
+      studentUser: {
+        select: {
+          passwordHash: true
+        }
+      }
     }
   });
 
@@ -386,7 +427,7 @@ export const updateStudentProfileBySessionToken = async (sessionToken, payload =
 };
 
 export const changeStudentPasswordBySessionToken = async (sessionToken, payload = {}) => {
-  const session = await getActiveStudentSession(sessionToken);
+  const session = await getActiveStudentSessionWithPasswordHash(sessionToken);
   if (!session?.studentUser) {
     return { ok: false, status: 401, error: 'Unauthorized access. Please login again.' };
   }

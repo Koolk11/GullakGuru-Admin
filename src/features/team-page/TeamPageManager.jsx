@@ -109,7 +109,7 @@ function TeamPageManager() {
         }
       } catch (error) {
         if (isCancelled) return;
-        toast.error(error.message || 'Unable to load team page data.');
+        toast.error(error.message || 'Unable to load team page data.', { id: 'team-page-load-error' });
       } finally {
         if (!isCancelled) setIsLoadingMembers(false);
       }

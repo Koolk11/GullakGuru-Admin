@@ -80,7 +80,7 @@ function ProfilePanel() {
           });
         }
       } catch (error) {
-        toast.error(error.message || 'Unable to load profile. Please try again.');
+        toast.error(error.message || 'Unable to load profile. Please try again.', { id: 'profile-load-error' });
       } finally {
         setIsLoadingProfile(false);
       }

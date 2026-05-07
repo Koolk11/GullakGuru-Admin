@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, PageLoader, Select, Textarea } from '../../components/ui';
 import {
@@ -78,6 +78,7 @@ function BlogPostsPage() {
   const [isDeletingPost, setIsDeletingPost] = useState(false);
   const [statusLoadingPostId, setStatusLoadingPostId] = useState('');
   const [openDocLoadingPostId, setOpenDocLoadingPostId] = useState('');
+  const hasInitializedSearch = useRef(false);
 
   const filteredPosts = useMemo(() => posts, [posts]);
 
@@ -94,7 +95,7 @@ function BlogPostsPage() {
       setPosts(result.items || []);
       setPostStats(result.stats || { total: 0, published: 0, drafts: 0 });
     } catch (error) {
-      toast.error(error.message || 'Unable to load blog posts.');
+      toast.error(error.message || 'Unable to load blog posts.', { id: 'blog-posts-load-error' });
     } finally {
       if (showLoader) setIsLoadingPosts(false);
     }
@@ -115,6 +116,11 @@ function BlogPostsPage() {
   }, [loadPosts]);
 
   useEffect(() => {
+    if (!hasInitializedSearch.current) {
+      hasInitializedSearch.current = true;
+      return undefined;
+    }
+
     const timer = setTimeout(() => {
       loadPosts({ query: searchValue, showLoader: false });
     }, 250);

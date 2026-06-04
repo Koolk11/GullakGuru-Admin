@@ -128,6 +128,91 @@ const INVALID_TOKEN_ERROR_CODES = new Set([
   'messaging/registration-token-not-registered'
 ]);
 
+const getActiveStudentSubscriptions = async (studentId) =>
+  prisma.studentNotificationSubscription.findMany({
+    where: {
+      studentUserId: studentId,
+      isActive: true
+    },
+    select: {
+      id: true,
+      fcmToken: true
+    },
+    orderBy: [{ updatedAt: 'desc' }]
+  });
+
+const deactivateInvalidSubscriptions = async (subscriptions, response) => {
+  const invalidSubscriptionIds = response.responses
+    .map((result, index) => ({ result, index }))
+    .filter(({ result }) => INVALID_TOKEN_ERROR_CODES.has(result.error?.code))
+    .map(({ index }) => subscriptions[index]?.id)
+    .filter(Boolean);
+
+  if (!invalidSubscriptionIds.length) {
+    return 0;
+  }
+
+  const cleanup = await prisma.studentNotificationSubscription.updateMany({
+    where: {
+      id: { in: invalidSubscriptionIds }
+    },
+    data: {
+      isActive: false,
+      lastSeenAt: new Date()
+    }
+  });
+
+  return cleanup.count;
+};
+
+const sendPushToStudentSubscriptions = async ({ studentId, title, body, route, data = {} }) => {
+  const subscriptions = await getActiveStudentSubscriptions(studentId);
+  if (!subscriptions.length) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'No active notification subscriptions found for this student.',
+      data: {
+        sent: 0,
+        failed: 0,
+        removedInvalidCount: 0
+      }
+    };
+  }
+
+  const response = await getFirebaseMessaging().sendEachForMulticast({
+    tokens: subscriptions.map((item) => item.fcmToken),
+    notification: {
+      title,
+      body
+    },
+    webpush: {
+      fcmOptions: {
+        link: route
+      }
+    },
+    data: {
+      route,
+      ...Object.entries(data).reduce((accumulator, [key, value]) => {
+        if (value === undefined || value === null) return accumulator;
+        accumulator[key] = String(value);
+        return accumulator;
+      }, {})
+    }
+  });
+
+  const removedInvalidCount = await deactivateInvalidSubscriptions(subscriptions, response);
+
+  return {
+    ok: true,
+    data: {
+      sent: response.successCount,
+      failed: response.failureCount,
+      removedInvalidCount
+    }
+  };
+};
+
 export const sendStudentTestPushNotification = async ({ studentId, title, body, route }) => {
   const studentValidation = ensureStudentId(studentId);
   if (!studentValidation.ok) return studentValidation;
@@ -162,51 +247,20 @@ export const sendStudentTestPushNotification = async ({ studentId, title, body, 
     }
   });
 
-  const response = await getFirebaseMessaging().sendEachForMulticast({
-    tokens: subscriptions.map((item) => item.fcmToken),
-    notification: {
-      title: safeTitle,
-      body: safeBody
-    },
-    webpush: {
-      fcmOptions: {
-        link: safeRoute
-      }
-    },
+  const pushResult = await sendPushToStudentSubscriptions({
+    studentId: studentValidation.studentId,
+    title: safeTitle,
+    body: safeBody,
+    route: safeRoute,
     data: {
-      type: 'test_notification',
-      route: safeRoute
+      type: 'test_notification'
     }
   });
-
-  const invalidSubscriptionIds = response.responses
-    .map((result, index) => ({ result, index }))
-    .filter(({ result }) => INVALID_TOKEN_ERROR_CODES.has(result.error?.code))
-    .map(({ index }) => subscriptions[index]?.id)
-    .filter(Boolean);
-
-  let removedInvalidCount = 0;
-  if (invalidSubscriptionIds.length) {
-    const cleanup = await prisma.studentNotificationSubscription.updateMany({
-      where: {
-        id: { in: invalidSubscriptionIds }
-      },
-      data: {
-        isActive: false,
-        lastSeenAt: new Date()
-      }
-    });
-    removedInvalidCount = cleanup.count;
-  }
 
   return {
     ok: true,
     message: 'Test push notification processed.',
-    data: {
-      sent: response.successCount,
-      failed: response.failureCount,
-      removedInvalidCount
-    }
+    data: pushResult.data
   };
 };
 
@@ -240,6 +294,50 @@ export const createStudentNotification = async ({ studentId, type, title, messag
     ok: true,
     message: 'Notification created successfully.',
     item: mapNotificationItem(created)
+  };
+};
+
+export const createAndSendStudentNotification = async ({ studentId, type, title, message, route, pushData = {} }) => {
+  const created = await createStudentNotification({
+    studentId,
+    type,
+    title,
+    message,
+    route
+  });
+
+  if (!created.ok) {
+    return created;
+  }
+
+  const pushResult = await sendPushToStudentSubscriptions({
+    studentId: String(studentId || '').trim(),
+    title: created.item.title,
+    body: created.item.message,
+    route: created.item.route || '/dashboard',
+    data: {
+      type: created.item.type,
+      notificationId: created.item.id,
+      ...pushData
+    }
+  }).catch((error) => {
+    console.error('Failed to send student push notification:', error);
+    return {
+      ok: false,
+      error: 'Push delivery failed.'
+    };
+  });
+
+  return {
+    ...created,
+    push: pushResult?.ok
+      ? pushResult.data
+      : {
+          sent: 0,
+          failed: 0,
+          removedInvalidCount: 0
+        },
+    pushError: pushResult?.ok ? null : pushResult?.error || null
   };
 };
 

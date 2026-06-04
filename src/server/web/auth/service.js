@@ -1,5 +1,6 @@
 import { prisma } from '../../../lib/prisma';
 import { sendOtpEmail } from '../../email/sendOtpEmail';
+import { createAndSendStudentNotification } from '../notifications/service';
 import { generateOtp, generateSessionToken, hashPassword, hashText, normalizeEmail, verifyPassword } from '../../shared/security';
 
 const STUDENT_SESSION_TTL_DAYS = 7;
@@ -489,6 +490,32 @@ export const reviewStudentAccount = async ({ studentId, status, reviewNote, revi
     }
   });
 
+  const notificationPayload =
+    nextStatus === 'APPROVED'
+      ? {
+          type: 'ACCOUNT_APPROVED',
+          title: 'Account approved',
+          message: 'Your Gullak Guru account has been approved. You can now log in and start learning.',
+          route: '/login'
+        }
+      : {
+          type: 'ACCOUNT_REJECTED',
+          title: 'Account review update',
+          message:
+            String(reviewNote || '').trim() ||
+            'Your Gullak Guru account was not approved. Please contact support for more details.',
+          route: '/login'
+        };
+
+  await createAndSendStudentNotification({
+    studentId: updated.id,
+    ...notificationPayload,
+    pushData: {
+      event: 'account_review',
+      status: nextStatus
+    }
+  });
+
   return {
     ok: true,
     message: `Student account ${nextStatus.toLowerCase()} successfully.`,
@@ -586,6 +613,30 @@ export const updateStudentLifecycleStatus = async ({ studentId, status }) => {
     where: { id: String(studentId || '') },
     data: {
       lifecycleStatus: nextStatus
+    }
+  });
+
+  const notificationPayload =
+    nextStatus === 'ACTIVE'
+      ? {
+          type: 'ACCOUNT_REACTIVATED',
+          title: 'Account reactivated',
+          message: 'Your Gullak Guru account is active again. You can continue learning now.',
+          route: '/dashboard'
+        }
+      : {
+          type: 'ACCOUNT_SUSPENDED',
+          title: 'Account suspended',
+          message: 'Your Gullak Guru account has been suspended. Please contact support for help.',
+          route: '/login'
+        };
+
+  await createAndSendStudentNotification({
+    studentId: updated.id,
+    ...notificationPayload,
+    pushData: {
+      event: 'lifecycle_update',
+      status: nextStatus
     }
   });
 

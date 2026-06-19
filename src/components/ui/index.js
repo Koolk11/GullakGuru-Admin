@@ -14,5 +14,6 @@ export { default as ProgressBar } from './ProgressBar';
 export { default as MediaPreview } from './MediaPreview';
 export { default as SolutionDisplay } from './SolutionDisplay';
 export { default as BrandIcon } from './BrandIcon';
+export { default as BrandLogo } from './BrandLogo';
 export { default as Pagination } from './Pagination';
 export { default as PageLoader } from './PageLoader';

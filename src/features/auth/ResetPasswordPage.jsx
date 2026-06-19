@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { BrandIcon, Button, Card, Input, PageLoader } from '../../components/ui';
+import { BrandLogo, Button, Card, Input, PageLoader } from '../../components/ui';
 import { useAuthState } from './useAuthState';
 import { resetpasswordSchema } from '../../schemas/authSchemas';
 import { resetPassword } from '../../services/authApi';
@@ -76,7 +76,7 @@ function ResetPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-brand-100 via-surface-page to-surface-page p-4">
       <Card className="w-full max-w-md p-7 sm:p-8">
         <div className="mb-6 text-center">
-          <BrandIcon className="mx-auto mb-3 h-12 w-12" />
+          <BrandLogo className="mx-auto mb-4 w-52" />
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Reset Password</p>
           <h1 className="mt-2 text-2xl font-bold text-ink-900">Create New Password</h1>
           <p className="mt-1 text-sm text-ink-500">Set a strong password for {email}</p>

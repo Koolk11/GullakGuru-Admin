@@ -69,7 +69,7 @@ function ForgotPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-brand-100 via-surface-page to-surface-page p-4">
       <Card className="w-full max-w-md p-7 sm:p-8">
         <div className="mb-6 text-center">
-          <BrandLogo className="mx-auto mb-4 w-52" />
+          <BrandLogo className="mx-auto mb-4 w-32" />
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Password Recovery</p>
           <h1 className="mt-2 text-2xl font-bold text-ink-900">Forgot Password?</h1>
           <p className="mt-1 text-sm text-ink-500">Enter your admin email to receive a verification OTP.</p>

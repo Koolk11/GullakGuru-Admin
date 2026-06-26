@@ -105,7 +105,7 @@ function Sidebar({ isOpen, onClose, onLogout }) {
         )}
       >
         <div className="mb-7 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-4 text-white shadow-soft ring-1 ring-brand-400/40">
-          <BrandIcon className="h-11 w-11 shrink-0" />
+          <BrandIcon className="h-8 w-8 shrink-0" />
           <div>
             <p className="text-sm font-semibold text-brand-100">Gullak Guru</p>
             <p className="mt-0.5 text-xl font-extrabold tracking-tight">Admin Panel</p>

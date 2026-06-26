@@ -5,9 +5,9 @@ export const metadata = {
   title: 'Gullak Guru Admin',
   description: 'Admin panel for Gullak Guru',
   icons: {
-    icon: '/favicon.svg',
-    shortcut: '/favicon.svg',
-    apple: '/favicon.svg'
+    icon: '/gullak-guru-icon.png',
+    shortcut: '/gullak-guru-icon.png',
+    apple: '/gullak-guru-icon.png'
   }
 };
 

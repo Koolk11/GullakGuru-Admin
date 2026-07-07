@@ -1,10 +1,10 @@
 import Image from 'next/image';
 import { cn } from '../../utils/cn';
 
-function BrandLogo({ className = 'w-56', withTagline = true }) {
+function BrandLogo({ className = 'w-48', withTagline = true }) {
   const src = withTagline ? '/gullak-guru-logo.png' : '/gullak-guru-icon.png';
-  const width = withTagline ? 1290 : 860;
-  const height = withTagline ? 1219 : 860;
+  const width = 1254;
+  const height = 1254;
 
   return (
     <Image

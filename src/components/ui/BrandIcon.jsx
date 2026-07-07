@@ -1,12 +1,12 @@
 import Image from 'next/image';
 
-function BrandIcon({ className = 'h-11 w-11' }) {
+function BrandIcon({ className = 'h-10 w-10' }) {
   return (
     <Image
       src="/gullak-guru-icon.png"
       alt="Gullak Guru"
-      width={860}
-      height={860}
+      width={1254}
+      height={1254}
       className={className}
       priority
     />

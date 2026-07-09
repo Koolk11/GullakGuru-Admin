@@ -7,12 +7,7 @@ const toTopicSlug = (value) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-const normalizeDifficultyLabel = (enumValue) => {
-  if (enumValue === 'EASY') return 'Beginner';
-  if (enumValue === 'MEDIUM') return 'Intermediate';
-  if (enumValue === 'HARD') return 'Advanced';
-  return 'Beginner';
-};
+const normalizeDifficultyLabel = (value) => String(value || '').trim();
 
 const buildTopicProgressFromLessonIds = (lessonIds, progressMap) => {
   const totalLessons = lessonIds.length;
@@ -169,6 +164,8 @@ export const getStudentDashboardForWeb = async ({ studentId }) => {
           id: quiz.id,
           title: quiz.title,
           description: quiz.description || '',
+          learner: quiz.learner || '',
+          category: quiz.category || '',
           topic: quiz.topic,
           difficultyLabel: normalizeDifficultyLabel(quiz.difficulty),
           questionCount,

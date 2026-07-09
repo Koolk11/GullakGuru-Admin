@@ -13,6 +13,8 @@ import {
 const PAGE_SIZE = 4;
 const csvSchemaColumns = [
   'quiz_title',
+  'learner',
+  'category',
   'topic',
   'difficulty',
   'level',
@@ -47,6 +49,8 @@ function QuizzesPage() {
     const startIndex = (currentPage - 1) * PAGE_SIZE;
     return quizzes.slice(startIndex, startIndex + PAGE_SIZE);
   }, [currentPage, quizzes]);
+
+  const formatMeta = (value) => String(value || '').trim();
 
   useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
@@ -156,7 +160,7 @@ function QuizzesPage() {
     <div>
       <PageHeader
         title="Quizzes Management"
-        subtitle="Bulk upload quizzes with a fixed CSV schema. Each quiz upload group can have 1 to 5 questions."
+        subtitle="Bulk upload quizzes with a fixed CSV schema, including learner and category metadata. Each quiz upload group follows the CSV rows for that quiz title and can include as many questions as provided."
         actionLabel="Bulk Upload CSV"
         onAction={() => {
           resetImportState();
@@ -177,7 +181,7 @@ function QuizzesPage() {
       ) : !quizzes.length ? (
         <EmptyState
           title="No quizzes available"
-          description="Upload your first quiz CSV to quickly add topic-wise question sets."
+          description="Upload your first quiz CSV to quickly add category-, learner-, and topic-wise question sets."
           actionLabel="Bulk Upload CSV"
           onAction={() => {
             resetImportState();
@@ -207,6 +211,13 @@ function QuizzesPage() {
                 }
               >
                 <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {formatMeta(quiz.learner) ? <Badge tone="neutral">{quiz.learner}</Badge> : null}
+                    {formatMeta(quiz.category) ? <Badge tone="brand">{quiz.category}</Badge> : null}
+                    {formatMeta(quiz.topic) ? <Badge tone="warning">{quiz.topic}</Badge> : null}
+                    {formatMeta(quiz.difficultyLevel) ? <Badge tone="success">{quiz.difficultyLevel}</Badge> : null}
+                    {formatMeta(quiz.level) ? <Badge tone="neutral">{quiz.level}</Badge> : null}
+                  </div>
                   {quiz.questions.map((question, questionIndex) => (
                     <div key={question.id || questionIndex} className="rounded-xl border border-slate-200 bg-surface-muted p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Question {questionIndex + 1}</p>
@@ -258,11 +269,12 @@ function QuizzesPage() {
             <p className="text-sm font-semibold text-ink-900">Required CSV columns (fixed order)</p>
             <p className="mt-1 text-xs text-ink-600">{csvSchemaColumns.join(', ')}</p>
             <p className="mt-2 text-xs font-semibold text-amber-700">
-              Each quiz (same `quiz_title` + `topic` + `difficulty` + `level`) can have 1 to 5 rows/questions.
+              Each quiz (same `quiz_title` + `learner` + `category` + `topic` + `difficulty` + `level`) is grouped by its CSV rows and can contain any valid question count from the dataset.
             </p>
             <p className="mt-2 text-xs text-ink-500">
-              `correct_answer` accepts A/B/C/D or exact option text. `difficulty` must be Easy/Medium/Hard, and `level`
-              must be Elementary/Middle School/High School.
+              `correct_answer` accepts A/B/C/D or exact option text. `learner` must be Student or Senior. `category`
+              must be AI or Finance. `difficulty` must be Easy/Medium/Hard. `level` must match the CSV exactly, such as
+              Easy, Guided, Expert, Elementary, Middle, or High.
             </p>
             <Button
               type="button"

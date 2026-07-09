@@ -22,11 +22,15 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q') || '';
     const topic = searchParams.get('topic') || '';
+    const category = searchParams.get('category') || '';
+    const learner = searchParams.get('learner') || '';
+    const difficulty = searchParams.get('difficulty') || '';
+    const level = searchParams.get('level') || '';
     const page = Number(searchParams.get('page') || '1');
     const pageSize = Number(searchParams.get('pageSize') || '10');
 
     const dataStart = Date.now();
-    const cacheKey = `student:${auth.student.id}:q:${q}:topic:${topic}:page:${page}:pageSize:${pageSize}`;
+    const cacheKey = `student:${auth.student.id}:q:${q}:topic:${topic}:category:${category}:learner:${learner}:difficulty:${difficulty}:level:${level}:page:${page}:pageSize:${pageSize}`;
     const { value: result, hit } = await getOrSetTtlCache({
       namespace: 'web-quizzes-list',
       key: cacheKey,
@@ -36,6 +40,10 @@ export async function GET(request) {
           studentId: auth.student.id,
           query: q,
           topic,
+          category,
+          learner,
+          difficulty,
+          level,
           page,
           pageSize
         })

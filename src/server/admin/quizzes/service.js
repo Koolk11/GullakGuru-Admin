@@ -1,8 +1,12 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { prisma } from '../../../lib/prisma';
-import { randomUUID } from 'crypto';
 
 export const QUIZ_CSV_COLUMNS = [
   'quiz_title',
+  'learner',
+  'category',
   'topic',
   'difficulty',
   'level',
@@ -15,15 +19,19 @@ export const QUIZ_CSV_COLUMNS = [
   'explanation'
 ];
 
-const CSV_TEMPLATE_ROWS = [
-  '"Fractions Quick Check","Fractions","Easy","Middle School","What is 1/2 + 1/4?","1/4","2/3","3/4","1","C","1/2 + 1/4 = 3/4"',
-  '"Fractions Quick Check","Fractions","Easy","Middle School","What fraction is shaded if 2 out of 5 parts are colored?","2/5","3/5","1/5","5/2","A","2 out of 5 parts means 2/5."',
-  '"Fractions Quick Check","Fractions","Easy","Middle School","Which fraction is equal to 1/2?","2/4","3/4","4/5","5/6","A","2/4 reduces to 1/2."',
-  '"Fractions Quick Check","Fractions","Easy","Middle School","What is 3/4 - 1/4?","1/4","1/2","2/3","3/4","B","3/4 minus 1/4 equals 2/4, which is 1/2."',
-  '"Fractions Quick Check","Fractions","Easy","Middle School","What is 1/3 + 1/3?","1/3","1/2","2/3","3/3","C","Add same denominators: 1/3 + 1/3 = 2/3."'
-];
+const QUIZ_TEMPLATE_FILE = join(
+  process.cwd(),
+  'src/data/gullakguru_all_12_topics_quizzes_balanced_options.csv'
+);
 
-const formatDate = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : '');
+const ALLOWED_DIFFICULTIES = new Set(['Easy', 'Medium', 'Hard']);
+const ALLOWED_LEVELS = new Set(['Easy', 'Guided', 'Expert', 'Elementary', 'Middle', 'High']);
+const ALLOWED_LEARNERS = new Set(['Student', 'Senior']);
+const ALLOWED_CATEGORIES = new Set(['AI', 'Finance']);
+const QUIZ_IMPORT_TRANSACTION_OPTIONS = {
+  maxWait: 20_000,
+  timeout: 120_000
+};
 
 const parseCsv = (rawText) => {
   const rows = [];
@@ -76,41 +84,30 @@ const parseCsv = (rawText) => {
   return rows;
 };
 
+const normalizeText = (value) => String(value || '').trim();
+
 const normalizeDifficulty = (value) => {
-  const safe = String(value || '').trim().toLowerCase();
-  if (safe === 'easy') return { enum: 'EASY', label: 'Easy' };
-  if (safe === 'medium') return { enum: 'MEDIUM', label: 'Medium' };
-  if (safe === 'hard') return { enum: 'HARD', label: 'Hard' };
-  return null;
+  const safe = normalizeText(value);
+  return ALLOWED_DIFFICULTIES.has(safe) ? safe : null;
 };
 
 const normalizeLevel = (value) => {
-  const safe = String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
-  if (safe === 'elementary') return { enum: 'ELEMENTARY', label: 'Elementary' };
-  if (safe === 'middle school') return { enum: 'MIDDLE_SCHOOL', label: 'Middle School' };
-  if (safe === 'high school') return { enum: 'HIGH_SCHOOL', label: 'High School' };
-  return null;
+  const safe = normalizeText(value);
+  return ALLOWED_LEVELS.has(safe) ? safe : null;
 };
 
-const normalizeDifficultyLabel = (enumValue) => {
-  if (enumValue === 'EASY') return 'Easy';
-  if (enumValue === 'MEDIUM') return 'Medium';
-  if (enumValue === 'HARD') return 'Hard';
-  return '';
+const normalizeLearner = (value) => {
+  const safe = normalizeText(value);
+  return ALLOWED_LEARNERS.has(safe) ? safe : null;
 };
 
-const normalizeLevelLabel = (enumValue) => {
-  if (enumValue === 'ELEMENTARY') return 'Elementary';
-  if (enumValue === 'MIDDLE_SCHOOL') return 'Middle School';
-  if (enumValue === 'HIGH_SCHOOL') return 'High School';
-  return '';
+const normalizeCategory = (value) => {
+  const safe = normalizeText(value);
+  return ALLOWED_CATEGORIES.has(safe) ? safe : null;
 };
 
 const sanitizeCorrectAnswer = (answer, options) => {
-  const safeAnswer = String(answer || '').trim();
+  const safeAnswer = normalizeText(answer);
   const upperAnswer = safeAnswer.toUpperCase();
   if (['A', 'B', 'C', 'D'].includes(upperAnswer)) return upperAnswer;
 
@@ -118,8 +115,11 @@ const sanitizeCorrectAnswer = (answer, options) => {
   return matchedOption?.id || '';
 };
 
-const buildImportKey = ({ quizTitle, topic, difficultyEnum, levelEnum }) =>
-  `${quizTitle}::${topic}::${difficultyEnum}::${levelEnum}`.toLowerCase().replace(/\s+/g, ' ').trim();
+const buildImportKey = ({ quizTitle, learner, category, topic, difficulty, level }) =>
+  `${quizTitle}::${learner}::${category}::${topic}::${difficulty}::${level}`
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 
 const buildUploadScopedImportKey = (baseKey) => `${baseKey}::${Date.now()}::${randomUUID()}`;
 
@@ -155,7 +155,7 @@ const validateAndGroupRows = (rawText) => {
     }
 
     const rowData = QUIZ_CSV_COLUMNS.reduce((accumulator, key, cellIndex) => {
-      accumulator[key] = String(cells[cellIndex] || '').trim();
+      accumulator[key] = normalizeText(cells[cellIndex]);
       return accumulator;
     }, {});
 
@@ -165,8 +165,17 @@ const validateAndGroupRows = (rawText) => {
       return;
     }
 
-    const quizTitle = rowData.quiz_title;
-    const topic = rowData.topic;
+    const learner = normalizeLearner(rowData.learner);
+    if (!learner) {
+      csvErrors.push(`Row ${lineNumber}: learner must be Student or Senior.`);
+      return;
+    }
+
+    const category = normalizeCategory(rowData.category);
+    if (!category) {
+      csvErrors.push(`Row ${lineNumber}: category must be AI or Finance.`);
+      return;
+    }
 
     const difficulty = normalizeDifficulty(rowData.difficulty);
     if (!difficulty) {
@@ -176,7 +185,7 @@ const validateAndGroupRows = (rawText) => {
 
     const level = normalizeLevel(rowData.level);
     if (!level) {
-      csvErrors.push(`Row ${lineNumber}: level must be Elementary, Middle School, or High School.`);
+      csvErrors.push(`Row ${lineNumber}: level must be Easy, Guided, Expert, Elementary, Middle, or High.`);
       return;
     }
 
@@ -193,19 +202,23 @@ const validateAndGroupRows = (rawText) => {
     }
 
     const importKey = buildImportKey({
-      quizTitle,
-      topic,
-      difficultyEnum: difficulty.enum,
-      levelEnum: level.enum
+      quizTitle: rowData.quiz_title,
+      learner,
+      category,
+      topic: rowData.topic,
+      difficulty,
+      level
     });
 
     if (!grouped.has(importKey)) {
       grouped.set(importKey, {
         importKey,
-        title: quizTitle,
-        topic,
-        difficultyEnum: difficulty.enum,
-        levelEnum: level.enum,
+        title: rowData.quiz_title,
+        learner,
+        category,
+        topic: rowData.topic,
+        difficulty,
+        level,
         description: `Bulk imported on ${new Date().toISOString().slice(0, 10)}.`,
         questions: []
       });
@@ -226,47 +239,48 @@ const validateAndGroupRows = (rawText) => {
     return { ok: false, csvErrors };
   }
 
-  const groupedQuizzes = Array.from(grouped.values());
-  const invalidQuestionCountErrors = groupedQuizzes
-    .filter((quizGroup) => quizGroup.questions.length > 5)
-    .map(
-      (quizGroup) =>
-        `Quiz "${quizGroup.title}" (${quizGroup.topic}, ${normalizeDifficultyLabel(quizGroup.difficultyEnum)}, ${normalizeLevelLabel(quizGroup.levelEnum)}) can contain maximum 5 questions, found ${quizGroup.questions.length}.`
-    );
-
-  if (invalidQuestionCountErrors.length) {
-    return { ok: false, csvErrors: invalidQuestionCountErrors };
-  }
-
   return {
     ok: true,
-    groupedQuizzes
+    groupedQuizzes: Array.from(grouped.values())
   };
 };
 
 const mapQuiz = (quiz) => ({
   id: quiz.id,
   title: quiz.title,
+  quiz_title: quiz.title,
+  learner: quiz.learner || '',
+  category: quiz.category || '',
   topic: quiz.topic,
-  difficultyLevel: normalizeDifficultyLabel(quiz.difficulty),
-  level: normalizeLevelLabel(quiz.level),
+  difficulty: normalizeText(quiz.difficulty),
+  difficultyLevel: normalizeText(quiz.difficulty),
+  level: normalizeText(quiz.level),
   description: quiz.description || '',
-  createdAt: formatDate(quiz.createdAt),
-  updatedAt: formatDate(quiz.updatedAt),
+  createdAt: quiz.createdAt instanceof Date ? quiz.createdAt.toISOString().slice(0, 10) : '',
+  updatedAt: quiz.updatedAt instanceof Date ? quiz.updatedAt.toISOString().slice(0, 10) : '',
   questions: (quiz.questions || []).map((question) => ({
     id: question.id,
     title: question.question,
+    question: question.question,
     topic: quiz.topic,
-    difficultyLevel: normalizeDifficultyLabel(quiz.difficulty),
-    level: normalizeLevelLabel(quiz.level),
+    learner: quiz.learner || '',
+    category: quiz.category || '',
+    difficulty: normalizeText(quiz.difficulty),
+    difficultyLevel: normalizeText(quiz.difficulty),
+    level: normalizeText(quiz.level),
     explanation: question.explanation,
+    correct_answer: question.correctOptionId,
     options: [
-      { id: 'A', text: question.optionA },
-      { id: 'B', text: question.optionB },
-      { id: 'C', text: question.optionC },
-      { id: 'D', text: question.optionD }
+      { id: 'A', text: question.optionA, option_a: question.optionA },
+      { id: 'B', text: question.optionB, option_b: question.optionB },
+      { id: 'C', text: question.optionC, option_c: question.optionC },
+      { id: 'D', text: question.optionD, option_d: question.optionD }
     ],
-    correctOptionId: question.correctOptionId
+    correctOptionId: question.correctOptionId,
+    option_a: question.optionA,
+    option_b: question.optionB,
+    option_c: question.optionC,
+    option_d: question.optionD
   }))
 });
 
@@ -300,41 +314,49 @@ export const importQuizzesFromCsvForAdmin = async ({ csvText }) => {
   let importedQuizCount = 0;
   let importedQuestionCount = 0;
 
-  await prisma.$transaction(async (tx) => {
-    for (const quizDraft of validated.groupedQuizzes) {
-      const createdQuiz = await tx.quiz.create({
-        data: {
-          // Keep the template/grouping key but scope it to this upload
-          // so each upload creates a brand-new quiz record.
-          importKey: buildUploadScopedImportKey(quizDraft.importKey),
-          title: quizDraft.title,
-          topic: quizDraft.topic,
-          difficulty: quizDraft.difficultyEnum,
-          level: quizDraft.levelEnum,
-          description: quizDraft.description
-        }
-      });
+  await prisma.$transaction(
+    async (tx) => {
+      const createdQuizzes = [];
 
-      if (quizDraft.questions.length) {
-        await tx.quizQuestion.createMany({
-          data: quizDraft.questions.map((question, index) => ({
-            quizId: createdQuiz.id,
-            question: question.question,
-            optionA: question.optionA,
-            optionB: question.optionB,
-            optionC: question.optionC,
-            optionD: question.optionD,
-            correctOptionId: question.correctOptionId,
-            explanation: question.explanation,
-            order: index + 1
-          }))
+      for (const quizDraft of validated.groupedQuizzes) {
+        const createdQuiz = await tx.quiz.create({
+          data: {
+            importKey: buildUploadScopedImportKey(quizDraft.importKey),
+            title: quizDraft.title,
+            learner: quizDraft.learner,
+            category: quizDraft.category,
+            topic: quizDraft.topic,
+            difficulty: quizDraft.difficulty,
+            level: quizDraft.level,
+            description: quizDraft.description
+          }
         });
+
+        createdQuizzes.push({ id: createdQuiz.id, questions: quizDraft.questions });
+        importedQuizCount += 1;
+        importedQuestionCount += quizDraft.questions.length;
       }
 
-      importedQuizCount += 1;
-      importedQuestionCount += quizDraft.questions.length;
-    }
-  });
+      const questionRows = createdQuizzes.flatMap((quiz) =>
+        quiz.questions.map((question, index) => ({
+          quizId: quiz.id,
+          question: question.question,
+          optionA: question.optionA,
+          optionB: question.optionB,
+          optionC: question.optionC,
+          optionD: question.optionD,
+          correctOptionId: question.correctOptionId,
+          explanation: question.explanation,
+          order: index + 1
+        }))
+      );
+
+      if (questionRows.length) {
+        await tx.quizQuestion.createMany({ data: questionRows });
+      }
+    },
+    QUIZ_IMPORT_TRANSACTION_OPTIONS
+  );
 
   return {
     ok: true,
@@ -368,4 +390,4 @@ export const deleteQuizForAdmin = async ({ quizId }) => {
   }
 };
 
-export const getQuizCsvTemplateContent = () => `${QUIZ_CSV_COLUMNS.join(',')}\n${CSV_TEMPLATE_ROWS.join('\n')}\n`;
+export const getQuizCsvTemplateContent = async () => readFile(QUIZ_TEMPLATE_FILE, 'utf8');

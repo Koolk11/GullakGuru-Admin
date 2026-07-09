@@ -46,18 +46,6 @@ enum BlogPostStatus {
   PUBLISHED
 }
 
-enum QuizDifficulty {
-  EASY
-  MEDIUM
-  HARD
-}
-
-enum QuizLevel {
-  ELEMENTARY
-  MIDDLE_SCHOOL
-  HIGH_SCHOOL
-}
-
 model PasswordResetOtp {
   id           String     @id @default(cuid())
   email        String
@@ -324,9 +312,11 @@ model Quiz {
   id         String         @id @default(cuid())
   title      String
   importKey  String         @unique
+  learner    String?
+  category   String?
   topic      String
-  difficulty QuizDifficulty
-  level      QuizLevel
+  difficulty String
+  level      String
   description String?
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt

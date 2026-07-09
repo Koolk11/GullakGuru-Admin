@@ -1,11 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 
 const globalForPrisma = globalThis;
-const isProduction = process.env.NODE_ENV === 'production';
 
-const buildProductionDatabaseUrl = () => {
+const buildDatabaseUrl = () => {
   const rawUrl = process.env.DATABASE_URL;
-  if (!rawUrl || !isProduction) return undefined;
+  if (!rawUrl) return undefined;
 
   try {
     const parsed = new URL(rawUrl);
@@ -22,11 +21,13 @@ const buildProductionDatabaseUrl = () => {
   }
 };
 
+const databaseUrl = buildDatabaseUrl();
+
 export const prisma =
   globalForPrisma.prisma ||
   new PrismaClient({
-    ...(buildProductionDatabaseUrl()
-      ? { datasources: { db: { url: buildProductionDatabaseUrl() } } }
+    ...(databaseUrl
+      ? { datasources: { db: { url: databaseUrl } } }
       : {}),
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error']
   });

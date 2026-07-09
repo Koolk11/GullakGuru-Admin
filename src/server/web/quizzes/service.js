@@ -2,19 +2,7 @@ import { prisma } from '../../../lib/prisma';
 
 const formatDate = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : '');
 
-const normalizeDifficultyLabel = (enumValue) => {
-  if (enumValue === 'EASY') return 'Easy';
-  if (enumValue === 'MEDIUM') return 'Medium';
-  if (enumValue === 'HARD') return 'Hard';
-  return '';
-};
-
-const normalizeLevelLabel = (enumValue) => {
-  if (enumValue === 'ELEMENTARY') return 'Elementary';
-  if (enumValue === 'MIDDLE_SCHOOL') return 'Middle School';
-  if (enumValue === 'HIGH_SCHOOL') return 'High School';
-  return '';
-};
+const normalizeTextField = (value) => String(value || '').trim();
 
 const ensureStudentForQuizWeb = ({ studentId }) => {
   const safeStudentId = String(studentId || '').trim();
@@ -31,9 +19,13 @@ const mapQuizListItem = (quiz, attempts = 0) => {
   return {
     id: quiz.id,
     title: quiz.title,
+    quiz_title: quiz.title,
+    learner: normalizeTextField(quiz.learner),
+    category: normalizeTextField(quiz.category),
     topic: quiz.topic,
-    difficultyLevel: normalizeDifficultyLabel(quiz.difficulty),
-    level: normalizeLevelLabel(quiz.level),
+    difficulty: normalizeTextField(quiz.difficulty),
+    difficultyLevel: normalizeTextField(quiz.difficulty),
+    level: normalizeTextField(quiz.level),
     description: quiz.description || '',
     questionCount,
     durationMinutes,
@@ -50,9 +42,13 @@ const mapQuizDetail = (quiz, attempts = 0) => {
   return {
     id: quiz.id,
     title: quiz.title,
+    quiz_title: quiz.title,
+    learner: normalizeTextField(quiz.learner),
+    category: normalizeTextField(quiz.category),
     topic: quiz.topic,
-    difficultyLevel: normalizeDifficultyLabel(quiz.difficulty),
-    level: normalizeLevelLabel(quiz.level),
+    difficulty: normalizeTextField(quiz.difficulty),
+    difficultyLevel: normalizeTextField(quiz.difficulty),
+    level: normalizeTextField(quiz.level),
     description: quiz.description || '',
     questionCount,
     durationMinutes,
@@ -63,16 +59,29 @@ const mapQuizDetail = (quiz, attempts = 0) => {
   };
 };
 
-const mapQuizQuestionForStudent = (question, index) => ({
+const mapQuizQuestionForStudent = (quiz, question, index) => ({
   id: question.id,
   order: Number(question.order || index + 1),
+  quiz_title: quiz.title,
+  learner: normalizeTextField(quiz.learner),
+  category: normalizeTextField(quiz.category),
+  topic: quiz.topic,
+  difficulty: normalizeTextField(quiz.difficulty),
+  level: normalizeTextField(quiz.level),
   prompt: question.question,
+  question: question.question,
   options: [
-    { id: 'A', text: question.optionA },
-    { id: 'B', text: question.optionB },
-    { id: 'C', text: question.optionC },
-    { id: 'D', text: question.optionD }
-  ]
+    { id: 'A', text: question.optionA, option_a: question.optionA },
+    { id: 'B', text: question.optionB, option_b: question.optionB },
+    { id: 'C', text: question.optionC, option_c: question.optionC },
+    { id: 'D', text: question.optionD, option_d: question.optionD }
+  ],
+  option_a: question.optionA,
+  option_b: question.optionB,
+  option_c: question.optionC,
+  option_d: question.optionD,
+  correct_answer: question.correctOptionId,
+  explanation: question.explanation || ''
 });
 
 const parseSubmittedAnswers = (answers) => {
@@ -123,7 +132,17 @@ const ensureQuizForWeb = async ({ quizId }) => {
   return { ok: true, quiz };
 };
 
-export const listQuizzesForStudentWeb = async ({ studentId, query = '', topic = '', page = 1, pageSize = 10 }) => {
+export const listQuizzesForStudentWeb = async ({
+  studentId,
+  query = '',
+  topic = '',
+  category = '',
+  learner = '',
+  difficulty = '',
+  level = '',
+  page = 1,
+  pageSize = 10
+}) => {
   const studentValidation = ensureStudentForQuizWeb({ studentId });
   if (!studentValidation.ok) {
     return studentValidation;
@@ -131,15 +150,52 @@ export const listQuizzesForStudentWeb = async ({ studentId, query = '', topic = 
 
   const safeQuery = String(query || '').trim();
   const safeTopic = String(topic || '').trim();
+  const safeCategory = String(category || '').trim();
+  const safeLearner = String(learner || '').trim();
+  const safeDifficulty = String(difficulty || '').trim();
+  const safeLevel = String(level || '').trim();
   const safePage = Number.isFinite(Number(page)) ? Math.max(1, Number(page)) : 1;
   const safePageSize = Number.isFinite(Number(pageSize)) ? Math.min(100, Math.max(1, Number(pageSize))) : 10;
 
-  const where = {
-    ...(safeQuery
+  const searchWhere = safeQuery
+    ? {
+        OR: [
+          { title: { contains: safeQuery, mode: 'insensitive' } },
+          { topic: { contains: safeQuery, mode: 'insensitive' } },
+          { category: { contains: safeQuery, mode: 'insensitive' } },
+          { learner: { contains: safeQuery, mode: 'insensitive' } },
+          { difficulty: { contains: safeQuery, mode: 'insensitive' } },
+          { level: { contains: safeQuery, mode: 'insensitive' } }
+        ]
+      }
+    : {};
+
+  const scopedFilterWhere = {
+    ...searchWhere,
+    ...(safeCategory
       ? {
-          OR: [{ title: { contains: safeQuery, mode: 'insensitive' } }, { topic: { contains: safeQuery, mode: 'insensitive' } }]
+          category: { contains: safeCategory, mode: 'insensitive' }
         }
       : {}),
+    ...(safeLearner
+      ? {
+          learner: { contains: safeLearner, mode: 'insensitive' }
+        }
+      : {}),
+    ...(safeDifficulty
+      ? {
+          difficulty: { equals: safeDifficulty, mode: 'insensitive' }
+        }
+      : {}),
+    ...(safeLevel
+      ? {
+          level: { equals: safeLevel, mode: 'insensitive' }
+        }
+      : {})
+  };
+
+  const where = {
+    ...scopedFilterWhere,
     ...(safeTopic
       ? {
           topic: { equals: safeTopic, mode: 'insensitive' }
@@ -147,7 +203,11 @@ export const listQuizzesForStudentWeb = async ({ studentId, query = '', topic = 
       : {})
   };
 
-  const [items, totalItems, allTopicsRows] = await Promise.all([
+  const totalItems = await prisma.quiz.count({ where });
+  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
+  const effectivePage = Math.min(safePage, totalPages);
+
+  const [items, allTopicsRows] = await Promise.all([
     prisma.quiz.findMany({
       where,
       include: {
@@ -156,17 +216,12 @@ export const listQuizzesForStudentWeb = async ({ studentId, query = '', topic = 
         }
       },
       orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
-      skip: (safePage - 1) * safePageSize,
+      skip: (effectivePage - 1) * safePageSize,
       take: safePageSize
     }),
-    prisma.quiz.count({ where }),
     prisma.quiz.findMany({
-      where: safeQuery
-        ? {
-            OR: [{ title: { contains: safeQuery, mode: 'insensitive' } }, { topic: { contains: safeQuery, mode: 'insensitive' } }]
-          }
-        : {},
-      select: { topic: true }
+      where: scopedFilterWhere,
+      select: { topic: true, category: true, learner: true, difficulty: true, level: true }
     })
   ]);
 
@@ -174,6 +229,34 @@ export const listQuizzesForStudentWeb = async ({ studentId, query = '', topic = 
     new Set(
       allTopicsRows
         .map((row) => String(row.topic || '').trim())
+        .filter(Boolean)
+    )
+  );
+  const distinctCategories = Array.from(
+    new Set(
+      allTopicsRows
+        .map((row) => normalizeTextField(row.category))
+        .filter(Boolean)
+    )
+  );
+  const distinctLearners = Array.from(
+    new Set(
+      allTopicsRows
+        .map((row) => normalizeTextField(row.learner))
+        .filter(Boolean)
+    )
+  );
+  const distinctDifficulties = Array.from(
+    new Set(
+      allTopicsRows
+        .map((row) => normalizeTextField(row.difficulty))
+        .filter(Boolean)
+    )
+  );
+  const distinctLevels = Array.from(
+    new Set(
+      allTopicsRows
+        .map((row) => normalizeTextField(row.level))
         .filter(Boolean)
     )
   );
@@ -202,13 +285,17 @@ export const listQuizzesForStudentWeb = async ({ studentId, query = '', topic = 
     stats: {
       totalQuizzes: totalItems,
       visibleQuizzes: items.length,
-      topics: distinctTopics
+      topics: distinctTopics,
+      difficulties: distinctDifficulties,
+      levels: distinctLevels,
+      categories: distinctCategories,
+      learners: distinctLearners
     },
     pagination: {
-      page: safePage,
+      page: effectivePage,
       pageSize: safePageSize,
       totalItems,
-      totalPages: Math.max(1, Math.ceil(totalItems / safePageSize))
+      totalPages
     }
   };
 };
@@ -255,7 +342,9 @@ export const listQuizQuestionsForStudentWeb = async ({ studentId, quizId }) => {
     }
   });
 
-  const questions = (quizResult.quiz.questions || []).map(mapQuizQuestionForStudent);
+  const questions = (quizResult.quiz.questions || []).map((question, index) =>
+    mapQuizQuestionForStudent(quizResult.quiz, question, index)
+  );
 
   return {
     ok: true,
@@ -285,9 +374,17 @@ export const submitQuizForStudentWeb = async ({ studentId, quizId, answers }) =>
 
     return {
       questionId: question.id,
+      quiz_title: quizResult.quiz.title,
+      learner: normalizeTextField(quizResult.quiz.learner),
+      category: normalizeTextField(quizResult.quiz.category),
+      topic: quizResult.quiz.topic,
+      difficulty: normalizeTextField(quizResult.quiz.difficulty),
+      level: normalizeTextField(quizResult.quiz.level),
       prompt: question.question,
+      question: question.question,
       selectedOptionId: selectedOptionId || null,
       correctOptionId,
+      correct_answer: correctOptionId,
       isCorrect,
       explanation: question.explanation || ''
     };

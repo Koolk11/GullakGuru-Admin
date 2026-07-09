@@ -20,7 +20,7 @@ export async function GET(request) {
     const auth = await ensureAdminAuth(request);
     if (!auth.ok) return auth.response;
 
-    const csvContent = getQuizCsvTemplateContent();
+    const csvContent = await getQuizCsvTemplateContent();
     return new NextResponse(csvContent, {
       status: 200,
       headers: {
